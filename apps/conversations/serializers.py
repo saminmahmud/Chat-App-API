@@ -3,10 +3,20 @@ from .models import Conversation, Participant
 from apps.accounts.serializers import UserMiniSerializer
 
 
+class ParticipantMiniSerializer(serializers.ModelSerializer):
+    user = UserMiniSerializer(read_only=True)
+    
+    class Meta:
+        model = Participant
+        fields = ("id", "user", "nickname")
+
+
 class ConversationListSerializer(serializers.ModelSerializer):
+    participants = ParticipantMiniSerializer(many=True, read_only=True)
+    
     class Meta:
         model = Conversation
-        fields = ("id", "type", "name", "image", "updated_at")
+        fields = ("id", "type", "name", "image", "participants", "updated_at")
         
 
 class ParticipantSerializer(serializers.ModelSerializer):
