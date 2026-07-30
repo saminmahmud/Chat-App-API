@@ -9,10 +9,10 @@ from apps.accounts.views import CustomLoginView
 urlpatterns = [
     path('admin/', admin.site.urls),
     
-    path("accounts/", include("allauth.urls")), 
+    path('accounts/', include("allauth.urls")), 
     path("api/auth/login/", CustomLoginView.as_view(), name="rest_login"),
     path('api/auth/', include('dj_rest_auth.urls')),
-    path("api/auth/registration/account-confirm-email/<str:key>/", ConfirmEmailView.as_view(), name="account_confirm_email"),
+    path('api/auth/registration/account-confirm-email/<str:key>/', ConfirmEmailView.as_view(), name="account_confirm_email"),
     path('api/auth/registration/', include('dj_rest_auth.registration.urls')),
     
     # API schema and documentation
@@ -22,6 +22,7 @@ urlpatterns = [
     
     path('api/', include('apps.accounts.urls')),
     path('api/', include('apps.conversations.urls')),
+    path('api/', include('apps.messaging.urls')),
 ]
 
 if settings.DEBUG:
