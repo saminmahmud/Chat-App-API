@@ -1,6 +1,12 @@
 from rest_framework import serializers
 from .models import Conversation, Participant
 from apps.accounts.serializers import UserMiniSerializer
+from django.contrib.auth import get_user_model
+from apps.accounts.models import FriendRequest
+from django.db.models import Q
+from django.db import transaction
+
+User = get_user_model()
 
 
 class ParticipantMiniSerializer(serializers.ModelSerializer):
@@ -37,10 +43,92 @@ class ConversationDetailSerializer(serializers.ModelSerializer):
         
         
 class ConversationCreateSerializer(serializers.ModelSerializer):
+    participant = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(),
+        write_only=True,
+        required=False,
+    )
+    
+    participants = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(),
+        many=True,
+        write_only=True,
+        required=False,
+    )
+    
     class Meta:
         model = Conversation
-        fields = ("id", "type", "name", "image")
+        fields = ("id", "type", "name", "image", "participant", "participants")
         
+    def validate(self, attrs):
+        request = self.context["request"]
+        user = request.user
+        conversation_type = attrs["type"]
+        
+        if conversation_type == Conversation.Type.PRIVATE:
+            other_user = attrs.get("participant")
+            if not other_user:
+                raise serializers.ValidationError("Participant is required for private conversations.")
+            if other_user == user:
+                raise serializers.ValidationError("You cannot create a private conversation with yourself.")
+            
+            # Check if the users are friends
+            is_friend = FriendRequest.objects.filter(
+                (Q(sender=user) & Q(receiver=other_user) & Q(status=FriendRequest.Status.ACCEPTED)) |
+                (Q(sender=other_user) & Q(receiver=user) & Q(status=FriendRequest.Status.ACCEPTED))
+            ).exists()
+            if not is_friend:
+                raise serializers.ValidationError("You can only create a private conversation with a friend.")
+            
+            # Check Conversation already exists
+            existing = Conversation.objects.filter(
+                type=Conversation.Type.PRIVATE,
+                participants__user=user,
+                participants__left_at__isnull=True
+            ).filter(
+                participants__user=other_user,
+                participants__left_at__isnull=True
+            ).exists()
+            if existing:
+                raise serializers.ValidationError("Conversation already exists.")
+        
+        return attrs
+    
+    @transaction.atomic
+    def create(self, validated_data):
+        request = self.context["request"]
+        user = request.user
+        conversation_type = validated_data["type"]
+        
+        if conversation_type == Conversation.Type.PRIVATE:
+            other_user = validated_data.pop("participant")
+            conversation = Conversation.objects.create(
+                type=Conversation.Type.PRIVATE,
+                **validated_data,
+            )
+            Participant.objects.bulk_create([
+                Participant(user=user, conversation=conversation),
+                Participant(user=other_user, conversation=conversation)
+            ])
+        else:
+            participants = validated_data.pop("participants", [])
+            conversation = Conversation.objects.create(
+                created_by=user,
+                **validated_data
+            )
+            Participant.objects.create(
+                user=user,
+                conversation=conversation,
+                role=Participant.Role.ADMIN
+            )
+            for participant in participants:
+                Participant.objects.create(
+                    user=participant,
+                    conversation=conversation
+                )
+        
+        return conversation
+
 
 class ConversationUpdateSerializer(serializers.ModelSerializer):
     class Meta:
@@ -54,21 +142,33 @@ class ParticipantCreateSerializer(serializers.ModelSerializer):
         fields = ("id", "user", "conversation")
         
     def validate(self, attrs):
-        request = self.context.get("request")
+        request = self.context["request"]
         requesting_user = request.user if request else None
         
-        is_requesting_user_is_admin = Participant.objects.filter(
+        conversation = attrs["conversation"]
+        
+        if conversation.type == Conversation.Type.PRIVATE:
+            raise serializers.ValidationError("Participant can only be added to a group conversation.")
+
+        is_admin = Participant.objects.filter(
+            conversation=conversation,
             user=requesting_user,
-            conversation=attrs.get("conversation"),
             role=Participant.Role.ADMIN
         ).exists()
         
-        if not is_requesting_user_is_admin:
-            raise serializers.ValidationError("Only admins can add participants to the conversation.")
+        if not is_admin:
+            raise serializers.ValidationError("Only admins can add participants.")
+        
+        already_exists = Participant.objects.filter(
+            conversation=conversation,
+            user=attrs["user"]
+        ).exists()
+        
+        if already_exists:
+            raise serializers.ValidationError("User is already a participant.")
         
         return attrs
 
-        
 class ParticipantUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Participant

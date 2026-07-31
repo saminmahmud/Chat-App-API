@@ -121,3 +121,28 @@ class ConversationTestCase(BaseTestCase, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(self.group_conversation.participants.filter(user=self.user2).exists())
         self.assertEqual(self.group_conversation.participants.count(), 2)
+        
+    def test_conversation_without_friend_request(self):
+        self.client.force_authenticate(user=self.user1)
+        
+        url = reverse('conversation-list')
+        data = {
+            "type": Conversation.Type.PRIVATE,
+            "participant": self.user3.id
+        }
+        response = self.client.post(url, data, format='json')
+        
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        
+    def test_duplicate_private_conversation(self):
+        self.client.force_authenticate(user=self.user1)
+        
+        url = reverse('conversation-list')
+        data = {
+            "type": Conversation.Type.PRIVATE,
+            "participant": self.user2.id
+        }
+
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)    
+    

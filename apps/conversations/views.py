@@ -10,7 +10,7 @@ from apps.accounts.permissions import IsEmailVerified
 
 
 class ConversationViewSet(viewsets.ModelViewSet):
-    queryset = Conversation.objects.all()
+    queryset = Conversation.objects.select_related('created_by').prefetch_related('participants__user')
     permission_classes = [IsAuthenticated, IsEmailVerified]
     
     def get_serializer_class(self):
@@ -27,7 +27,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
     
     
 class ParticipantViewSet(viewsets.ModelViewSet):
-    queryset = Participant.objects.all()
+    queryset = Participant.objects.select_related('user', 'conversation').prefetch_related('conversation__participants__user')
     permission_classes = [IsAuthenticated, IsEmailVerified]
     
     def get_serializer_class(self):
@@ -48,14 +48,20 @@ class ParticipantViewSet(viewsets.ModelViewSet):
         
         if participant.role == Participant.Role.ADMIN:
             other_admins = Participant.objects.filter(conversation=participant.conversation, role=Participant.Role.ADMIN).exclude(user=request.user)
+            
             if not other_admins.exists():
                 # oldest participant becomes admin
                 oldest_participant = Participant.objects.filter(conversation=participant.conversation).exclude(user=request.user).order_by('joined_at').first()
+                
                 if oldest_participant:
                     oldest_participant.role = Participant.Role.ADMIN
-                    oldest_participant.save()
+                    oldest_participant.save(update_fields=['role'])
                     
         participant.delete()
+        
+        if participant.conversation.participants.count() == 0:
+            participant.conversation.delete()
+        
         return Response({"detail": "You have left the conversation."}, status=status.HTTP_204_NO_CONTENT)
     
     # Remove a participant from the conversation
@@ -67,8 +73,12 @@ class ParticipantViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Participant not found."}, status=status.HTTP_404_NOT_FOUND)
         
         admin = Participant.objects.filter(conversation=participant.conversation, user=request.user, role=Participant.Role.ADMIN).first()
+        
         if not admin:
             return Response({"detail": "Only admins can remove participants from the conversation."}, status=status.HTTP_403_FORBIDDEN)
+        
+        if participant.user == request.user:
+            return Response({"detail": "You cannot remove yourself from the conversation. Use the leave option instead."}, status=status.HTTP_400_BAD_REQUEST)
         
         participant.delete()
         return Response({"detail": "Participant removed from the conversation."}, status=status.HTTP_204_NO_CONTENT)
