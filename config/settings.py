@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'apps.accounts',
     'apps.conversations',
     'apps.messaging',
+    'apps.realtime',
 ]
 
 MIDDLEWARE = [
@@ -100,6 +101,8 @@ TEMPLATES = [
 AUTH_USER_MODEL = "accounts.CustomUser"
 
 WSGI_APPLICATION = 'config.wsgi.application'
+
+ASGI_APPLICATION = 'config.asgi.application'
 
 
 # Database
