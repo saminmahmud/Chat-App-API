@@ -1,4 +1,5 @@
 from rest_framework.decorators import action
+from django.db import transaction
 from django.shortcuts import render
 from dj_rest_auth.views import LoginView
 from drf_spectacular.utils import extend_schema
@@ -6,11 +7,13 @@ from rest_framework import viewsets
 from apps.accounts.models import FriendRequest
 from apps.accounts.permissions import IsEmailVerified
 from apps.accounts.serializers import LoginResponseSerializer, LoginUserSerializer
+from apps.realtime.services import RealtimeService
 from .serializers import FriendRequestSerializer, FriendRequestCreateSerializer
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from apps.conversations.models import Conversation, Participant
+from apps.realtime.events import Event
 
 
 class CustomLoginView(LoginView):
@@ -46,7 +49,9 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
         return FriendRequestSerializer
     
     def perform_create(self, serializer):
-        serializer.save(sender=self.request.user) 
+        friend_request = serializer.save(sender=self.request.user) 
+        data = FriendRequestSerializer(friend_request).data
+        RealtimeService.broadcast_user(friend_request.receiver.id, Event.FRIEND_REQUEST_CREATED, data)
         
     @action(detail=True, methods=['post'])
     def accept(self, request, pk=None):
@@ -58,22 +63,32 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         
-        friend_request.status = FriendRequest.Status.ACCEPTED
-        friend_request.save(update_fields=["status"])
+        with transaction.atomic():
+            friend_request.status = FriendRequest.Status.ACCEPTED
+            friend_request.save(update_fields=["status"])
+            
+            conversation = Conversation.objects.create(
+                type=Conversation.Type.PRIVATE
+            )
+            
+            participant1 = Participant.objects.create(
+                user=friend_request.sender,
+                conversation=conversation
+            )
+            
+            participant2 = Participant.objects.create(
+                user=friend_request.receiver,
+                conversation=conversation
+            )
+            
+        friend_request_data = FriendRequestSerializer(
+            friend_request
+        ).data
         
-        conversation = Conversation.objects.create(
-            type=Conversation.Type.PRIVATE
-        )
+        RealtimeService.broadcast_user(friend_request.receiver.id, Event.FRIEND_REQUEST_ACCEPTED, friend_request_data)
+        RealtimeService.broadcast_user(friend_request.sender.id, Event.FRIEND_REQUEST_ACCEPTED, friend_request_data)
         
-        participant1 = Participant.objects.create(
-            user=friend_request.sender,
-            conversation=conversation
-        )
-        
-        participant2 = Participant.objects.create(
-            user=friend_request.receiver,
-            conversation=conversation
-        )
+        RealtimeService.broadcast_conversation(conversation, Event.CONVERSATION_CREATED)
         
         return Response(
             {"detail": "Friend request accepted."},
@@ -92,6 +107,10 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
 
         friend_request.status = FriendRequest.Status.CANCELLED
         friend_request.save(update_fields=["status"])
+        
+        friend_request_data = FriendRequestSerializer(friend_request).data
+        RealtimeService.broadcast_user(friend_request.receiver.id, Event.FRIEND_REQUEST_CANCELLED, friend_request_data)
+        RealtimeService.broadcast_user(friend_request.sender.id, Event.FRIEND_REQUEST_CANCELLED, friend_request_data)
 
         return Response(
             FriendRequestSerializer(friend_request).data,

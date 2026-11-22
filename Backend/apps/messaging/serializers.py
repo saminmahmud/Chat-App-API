@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from apps.messaging.models import Message, MessageAttachment, MessageReaction
 from apps.accounts.serializers import UserMiniSerializer
+from apps.realtime.events import Event
 
 
 class MessageAttachmentSerializer(serializers.ModelSerializer):
@@ -36,6 +37,14 @@ class MessageReplySerializer(serializers.ModelSerializer):
         )
         
 
+class MessageMiniSerializer(serializers.ModelSerializer):
+    sender = UserMiniSerializer(read_only=True)
+
+    class Meta:
+        model = Message
+        fields = ("id", "sender", "type", "content", "created_at")
+
+
 class MessageSerializer(serializers.ModelSerializer):
     attachments = MessageAttachmentSerializer(many=True, read_only=True)
     reactions = MessageReactionSerializer(many=True, read_only=True)
@@ -68,7 +77,13 @@ class MessageCreateSerializer(serializers.ModelSerializer):
                     message=message,
                     file=file,
                 )
-            
+
+        message.conversation.last_message = message
+        message.conversation.save(update_fields=["last_message", "updated_at"])
+        
+        from apps.realtime.services import RealtimeService
+        RealtimeService.broadcast_conversation(message.conversation, Event.MESSAGE_CREATED)
+
         return message
     
 

@@ -87,4 +87,8 @@ class MessageTestCase(BaseTestCase, APITestCase):
         reply_message = Message.objects.get(id=response.data['id'])
         self.assertEqual(reply_message.reply_to.id, message_id)
         
+        self.private_conversation.refresh_from_db()
+        self.assertEqual(self.private_conversation.last_message.id, reply_message.id)
+        
+        
    

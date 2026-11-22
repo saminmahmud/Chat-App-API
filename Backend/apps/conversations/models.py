@@ -11,6 +11,7 @@ class Conversation(models.Model):
     name = models.CharField(max_length=255, blank=True, null=True)
     image = models.ImageField(upload_to='conversation_images/', blank=True, null=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='created_conversations', on_delete=models.CASCADE, blank=True, null=True)
+    last_message = models.ForeignKey('messaging.Message', related_name='last_message_in', blank=True, null=True, on_delete=models.SET_NULL)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     

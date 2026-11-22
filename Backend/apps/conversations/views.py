@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
@@ -7,10 +8,12 @@ from .serializers import ConversationListSerializer, ConversationDetailSerialize
 from .models import Conversation, Participant
 from rest_framework.permissions import IsAuthenticated
 from apps.accounts.permissions import IsEmailVerified
+from apps.realtime.services import RealtimeService
+from apps.realtime.events import Event
 
 
 class ConversationViewSet(viewsets.ModelViewSet):
-    queryset = Conversation.objects.select_related('created_by').prefetch_related('participants__user')
+    queryset = Conversation.objects.select_related('created_by', 'last_message', 'last_message__sender').prefetch_related('participants__user')
     permission_classes = [IsAuthenticated, IsEmailVerified]
     
     def get_serializer_class(self):
@@ -22,9 +25,12 @@ class ConversationViewSet(viewsets.ModelViewSet):
             return ConversationCreateSerializer
         elif self.action in ['update', 'partial_update']:
             return ConversationUpdateSerializer
-        
         return ConversationDetailSerializer
     
+    def perform_create(self, serializer):
+        conversation = serializer.save()
+        transaction.on_commit(lambda: RealtimeService.broadcast_conversation(conversation, Event.CONVERSATION_CREATED))
+        
     
 class ParticipantViewSet(viewsets.ModelViewSet):
     queryset = Participant.objects.select_related('user', 'conversation').prefetch_related('conversation__participants__user')
@@ -37,6 +43,10 @@ class ParticipantViewSet(viewsets.ModelViewSet):
             return ParticipantUpdateSerializer
         
         return ParticipantSerializer
+    
+    def perform_create(self, serializer):
+        participant = serializer.save()
+        transaction.on_commit(lambda: RealtimeService.broadcast_conversation(participant.conversation, Event.CONVERSATION_PARTICIPANT_ADDED))
     
     # leave the conversation
     @action(detail=True, methods=['post'])
@@ -57,10 +67,12 @@ class ParticipantViewSet(viewsets.ModelViewSet):
                     oldest_participant.role = Participant.Role.ADMIN
                     oldest_participant.save(update_fields=['role'])
                     
+        conversation = participant.conversation
         participant.delete()
+        transaction.on_commit(lambda: RealtimeService.broadcast_conversation(conversation, Event.CONVERSATION_PARTICIPANT_LEFT))
         
-        if participant.conversation.participants.count() == 0:
-            participant.conversation.delete()
+        if not conversation.participants.exists():
+            conversation.delete()
         
         return Response({"detail": "You have left the conversation."}, status=status.HTTP_204_NO_CONTENT)
     
@@ -80,8 +92,9 @@ class ParticipantViewSet(viewsets.ModelViewSet):
         if participant.user == request.user:
             return Response({"detail": "You cannot remove yourself from the conversation. Use the leave option instead."}, status=status.HTTP_400_BAD_REQUEST)
         
+        conversation = participant.conversation
         participant.delete()
+        transaction.on_commit(lambda: RealtimeService.broadcast_conversation(conversation, Event.CONVERSATION_PARTICIPANT_REMOVED))
+        
         return Response({"detail": "Participant removed from the conversation."}, status=status.HTTP_204_NO_CONTENT)
-
-
     

@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from apps.accounts.models import FriendRequest
 from django.db.models import Q
 from django.db import transaction
+from apps.messaging.serializers import MessageMiniSerializer
 
 User = get_user_model()
 
@@ -19,11 +20,35 @@ class ParticipantMiniSerializer(serializers.ModelSerializer):
 
 class ConversationListSerializer(serializers.ModelSerializer):
     participants = ParticipantMiniSerializer(many=True, read_only=True)
-    
+    last_message = MessageMiniSerializer(read_only=True)
+    unread_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Conversation
-        fields = ("id", "type", "name", "image", "participants", "updated_at")
+        fields = ("id", "type", "name", "image", "participants", "updated_at", "last_message", "unread_count")
         
+    def get_unread_count(self, obj):
+        request = self.context.get("request")
+        user = self.context.get("user")
+        
+        if not user and request:
+            user = request.user
+            
+        if not user:
+            return 0
+        
+        participant = obj.participants.filter(user=user).first()
+
+        if not participant:
+            return 0
+
+        last_read_message = participant.last_read_message
+
+        if last_read_message:
+            return obj.messages.filter(created_at__gt=last_read_message.created_at).count()
+
+        return obj.messages.count()
+
 
 class ParticipantSerializer(serializers.ModelSerializer):
     user = UserMiniSerializer(read_only=True)
@@ -125,8 +150,7 @@ class ConversationCreateSerializer(serializers.ModelSerializer):
                 Participant.objects.create(
                     user=participant,
                     conversation=conversation
-                )
-        
+                )       
         return conversation
 
 
