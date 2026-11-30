@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'apps.conversations',
     'apps.messaging',
     'apps.realtime',
+    'apps.notifications',
 ]
 
 MIDDLEWARE = [
