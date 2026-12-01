@@ -3,12 +3,12 @@ from django.db import transaction
 from django.shortcuts import render
 from dj_rest_auth.views import LoginView
 from drf_spectacular.utils import extend_schema
-from rest_framework import viewsets
-from apps.accounts.models import FriendRequest
+from rest_framework import viewsets, mixins
+from apps.accounts.models import BlockUser, FriendRequest
 from apps.accounts.permissions import IsEmailVerified
 from apps.accounts.serializers import LoginResponseSerializer, LoginUserSerializer
 from apps.realtime.services import RealtimeService
-from .serializers import FriendRequestSerializer, FriendRequestCreateSerializer
+from .serializers import BlockUserCreateSerializer, BlockUserSerializer, FriendRequestSerializer, FriendRequestCreateSerializer
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -117,4 +117,19 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK
         )
         
+
+class BlockUserViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    permission_classes = [IsAuthenticated, IsEmailVerified]
+    
+    def get_queryset(self):
+        return BlockUser.objects.filter(blocker=self.request.user).select_related("blocker", "blocked")
+    
+    def get_serializer_class(self):
+        if self.action == 'create':
+            print("CREATE SERIALIZER SELECTED")
+            return BlockUserCreateSerializer
+        return BlockUserSerializer
         
+    def perform_create(self, serializer):
+        serializer.save(blocker=self.request.user)
+    

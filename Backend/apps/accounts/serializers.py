@@ -2,7 +2,7 @@ from django.contrib.auth import authenticate, get_user_model
 from dj_rest_auth.serializers import LoginSerializer, UserDetailsSerializer
 from dj_rest_auth.registration.serializers import RegisterSerializer
 from rest_framework import serializers
-from .models import FriendRequest
+from .models import BlockUser, FriendRequest
 
 User = get_user_model()
 
@@ -126,4 +126,26 @@ class FriendRequestCreateSerializer(serializers.ModelSerializer):
             
         return super().create(validated_data)
     
+
+class BlockUserSerializer(serializers.ModelSerializer):
+    blocker = UserMiniSerializer(read_only=True)
+    blocked = UserMiniSerializer(read_only=True)
+
+    class Meta:
+        model = BlockUser
+        fields = ("id", "blocker", "blocked", "created_at")
+        
+
+class BlockUserCreateSerializer(serializers.ModelSerializer):
+    
+    class Meta:
+        model = BlockUser
+        fields = ("blocked",)
+        
+    def validate_blocked(self, value):
+        if value == self.context['request'].user:
+            raise serializers.ValidationError(
+                "You cannot block yourself."
+            )
+        return value
     

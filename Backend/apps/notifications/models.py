@@ -19,15 +19,17 @@ class Notification(models.Model):
     
     def __str__(self):
         return f"{self.user.username} - {self.notification_type}"
+    
+    class Meta:
+        indexes = [
+            models.Index(fields=['user', '-created_at']),
+            models.Index(fields=['user', 'is_read']),
+        ]
+        ordering = ['-created_at']
 
     def save(self, *args, **kwargs):
         if self.description is None and self.notification_type:
-            views = 0
-
-        # if self.notification_type == self.Type.STORY_EXPIRED:
-            # views = self.story.views.count()
-
-        self.description = get_notification_description(self.notification_type, self.sender, views)
+            self.description = get_notification_description(self.notification_type, self.sender)
 
         super().save(*args, **kwargs)
             

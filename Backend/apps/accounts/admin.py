@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from .admin_forms import EmailAuthenticationForm
-from .models import FriendRequest
+from .models import BlockUser, FriendRequest
 
 User = get_user_model()
 
@@ -22,3 +22,8 @@ class CustomUserAdmin(UserAdmin):
 @admin.register(FriendRequest)
 class FriendRequestAdmin(admin.ModelAdmin):
     list_display = ('sender', 'receiver', 'status', 'created_at')
+  
+    
+@admin.register(BlockUser)
+class BlockUserAdmin(admin.ModelAdmin):
+    list_display = ('blocker', 'blocked', 'created_at')

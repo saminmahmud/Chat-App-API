@@ -72,12 +72,12 @@ class MessageAttachment(models.Model):
         
 class MessageReaction(models.Model):
     class Emoji(models.TextChoices):
-        LIKE = "👍", "👍"
-        LOVE = "❤️", "❤️"
-        LAUGH = "😂", "😂"
-        SURPRISED = "😲", "😲"
-        SAD = "😢", "😢"
-        ANGRY = "😡", "😡"
+        LIKE = "like", "👍"
+        LOVE = "love", "❤️"
+        LAUGH = "laugh", "😂"
+        WOW = "wow", "😲"
+        SAD = "sad", "😢"
+        ANGRY = "angry", "😡"
         
     message = models.ForeignKey(Message, related_name='reactions', on_delete=models.CASCADE)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='message_reactions', on_delete=models.CASCADE)
