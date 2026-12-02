@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from apps.story.utils import story_expiry
 
 
 class Story(models.Model):
@@ -11,9 +12,8 @@ class Story(models.Model):
     type = models.CharField(max_length=10, choices=StoryType.choices)
     text = models.TextField(max_length=150, null=True, blank=True)
     media = models.ImageField(upload_to='story/images/', blank=True, null=True)
-    thambnail = models.ImageField(upload_to='story/thambnails/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    expired_at = models.DateTimeField()
+    expired_at = models.DateTimeField(default=story_expiry)
     
     def __str__(self):
         return f"{self.id} - {self.user.username}"

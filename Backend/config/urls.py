@@ -24,6 +24,7 @@ urlpatterns = [
     path('api/', include('apps.conversations.urls')),
     path('api/', include('apps.messaging.urls')),
     path('api/', include('apps.notifications.urls')),
+    path('api/', include('apps.story.urls')),
 ]
 
 if settings.DEBUG:
