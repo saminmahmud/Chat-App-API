@@ -1,51 +1,51 @@
-from http.cookies import SimpleCookie
-from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
-from channels.db import database_sync_to_async
-from django.contrib.auth.models import AnonymousUser
 from channels.middleware import BaseMiddleware
-from rest_framework_simplejwt.tokens import AccessToken
-from django.contrib.auth import get_user_model
+from channels.sessions import CookieMiddleware
+from channels.db import database_sync_to_async
 
-User = get_user_model()
+from django.contrib.auth.models import AnonymousUser
+
+from dj_rest_auth.app_settings import api_settings
+
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework.exceptions import AuthenticationFailed
 
 
-class JWTCookieAuthMiddleware(BaseMiddleware):
-    
+@database_sync_to_async
+def get_user_from_token(token):
+    try:
+        jwt_auth = JWTAuthentication()
+        validated_token = jwt_auth.get_validated_token(token)
+        user = jwt_auth.get_user(validated_token)
+
+        return user if user.is_active else AnonymousUser()
+
+    except (TokenError, AuthenticationFailed):
+        return AnonymousUser()
+
+
+class JWTAuthMiddleware(BaseMiddleware):
+
     async def __call__(self, scope, receive, send):
-        
-        scope['user'] = AnonymousUser()
-        
-        try:
-            token = self._get_access_token(scope)
-            if token:
-                access_token = AccessToken(token)
-                user = await self._get_user(access_token)
-                
-                if user is not None:
-                    scope['user'] = user
-        except (InvalidToken, TokenError, KeyError):
-            # Invalid/expired token
-            pass
-        
-        return await super().__call__(scope, receive, send)
-    
-    def _get_access_token(self, scope):
-        
-        headers = dict(scope['headers'])
-        cookie_header = headers.get(b'cookie')
-        cookies = SimpleCookie()
-        cookies.load(cookie_header.decode() if cookie_header else '')
-        access_cookie = cookies.get('access')
 
-        if access_cookie is None:
-            return None
+        scope = dict(scope)
 
-        return access_cookie.value
+        token = scope["cookies"].get(
+            api_settings.JWT_AUTH_COOKIE
+        )
 
-    
-    @database_sync_to_async
-    def _get_user(self, user_id):
-        try:
-            return User.objects.get(id=user_id)
-        except User.DoesNotExist:
-            return None
+        scope["user"] = (
+            await get_user_from_token(token)
+            if token
+            else AnonymousUser()
+        )
+
+        return await super().__call__(
+            scope, receive, send
+        )
+
+
+def JWTAuthMiddlewareStack(inner):
+    return CookieMiddleware(
+        JWTAuthMiddleware(inner)
+    )

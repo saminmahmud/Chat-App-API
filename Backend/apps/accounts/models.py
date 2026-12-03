@@ -61,10 +61,21 @@ class FriendRequest(models.Model):
     
     class Meta:
         ordering = ['-created_at']
-        unique_together = ('receiver', 'sender')
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sender", "receiver"],
+                name="unique_friend_request",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(
+                    sender=models.F("receiver"),
+                ),
+                name="prevent_self_friend_request",
+            ),
+        ]
         indexes = [
-            models.Index(fields=['receiver']),
-            models.Index(fields=['sender']),
+            models.Index(fields=['receiver', 'status']),
+            models.Index(fields=['sender', 'status']),
         ]
 
 

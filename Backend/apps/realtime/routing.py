@@ -1,5 +1,5 @@
 from django.urls import path
-from .consumers import *
+from apps.realtime.consumers import *
 
 
 websocket_urlpatterns = [

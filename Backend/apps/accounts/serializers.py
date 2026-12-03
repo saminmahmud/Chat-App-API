@@ -3,6 +3,8 @@ from dj_rest_auth.serializers import LoginSerializer, UserDetailsSerializer
 from dj_rest_auth.registration.serializers import RegisterSerializer
 from rest_framework import serializers
 from .models import BlockUser, FriendRequest
+from django.db import transaction
+from django.db.models import Q
 
 User = get_user_model()
 
@@ -101,30 +103,63 @@ class FriendRequestCreateSerializer(serializers.ModelSerializer):
         fields = ("receiver",)
         
     def validate_receiver(self, receiver):
-        request = self.context["request"]
-        
-        if receiver == request.user:
+        sender = self.context["request"].user
+
+        if sender.id == receiver.id:
             raise serializers.ValidationError("You cannot send a friend request to yourself.")
-        
-        existing_request = FriendRequest.objects.filter(sender=request.user, receiver=receiver).first()
-        
-        if (existing_request and existing_request.status != FriendRequest.Status.CANCELLED):
-            raise serializers.ValidationError("Friend request already sent.")
         
         return receiver
     
+    @transaction.atomic
     def create(self, validated_data):
         sender = validated_data["sender"]
         receiver = validated_data["receiver"]
         
-        friend_request = FriendRequest.objects.filter(sender=sender, receiver=receiver, status=FriendRequest.Status.CANCELLED).first()
+        blocked = BlockUser.objects.filter(
+            Q(blocker=sender, blocked=receiver) | Q(blocker=receiver, blocked=sender).exist() 
+        )
         
-        if friend_request:
-            friend_request.status = FriendRequest.Status.PENDING
-            friend_request.save(update_fields=["status"])
-            return friend_request
-            
-        return super().create(validated_data)
+        if blocked:
+            raise serializers.ValidationError({"receiver": "Friend request is not allowed."})
+        
+        existing_request = FriendRequest.objects.filter(
+            Q(blocker=sender, blocked=receiver) | Q(blocker=receiver, blocked=sender).exist(),
+            status__in=[FriendRequest.Status.PENDING, FriendRequest.Status.ACCEPTED,]
+        )
+        
+        if existing_request:
+            if (existing_request.status == FriendRequest.Status.ACCEPTED):
+                raise serializers.ValidationError({
+                    "receiver": "You are already friends.",
+                })
+
+            raise serializers.ValidationError({
+                "receiver": "A pending friend request already exists.",
+            })
+        
+        friend_request, created = (
+            FriendRequest.objects.get_or_create(
+                sender=sender,
+                receiver=receiver,
+                defaults={
+                    "status": FriendRequest.Status.PENDING,
+                },
+            )
+        )
+
+        if not created:
+            friend_request.status = (
+                FriendRequest.Status.PENDING
+            )
+
+            friend_request.save(
+                update_fields=[
+                    "status",
+                    "updated_at",
+                ],
+            )
+
+        return friend_request
     
 
 class BlockUserSerializer(serializers.ModelSerializer):

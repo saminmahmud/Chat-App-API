@@ -1,5 +1,6 @@
 from rest_framework.decorators import action
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import render
 from dj_rest_auth.views import LoginView
 from drf_spectacular.utils import extend_schema
@@ -31,16 +32,24 @@ class CustomLoginView(LoginView):
         return response
 
 
-class FriendRequestViewSet(viewsets.ModelViewSet):
+class FriendRequestViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    viewsets.GenericViewSet
+    ):
     permission_classes = [IsAuthenticated, IsEmailVerified]
     
     def get_queryset(self):
         user = self.request.user
 
-        if self.action == "cancel":
+        if self.action == ["cancel", "sent"]:
             return FriendRequest.objects.select_related("sender", "receiver").filter(sender=user)
         
-        return FriendRequest.objects.select_related("sender", "receiver").filter(receiver=user)
+        if self.action == ["list", "accept"]:
+            return FriendRequest.objects.select_related("sender", "receiver").filter(receiver=user)
+        
+        return FriendRequest.objects.select_related("sender", "receiver").filter(Q(sender=user) | Q(receiver=user))
     
     def get_serializer_class(self):
         if self.action == 'create':
@@ -48,10 +57,39 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
         
         return FriendRequestSerializer
     
-    def perform_create(self, serializer):
-        friend_request = serializer.save(sender=self.request.user) 
-        data = FriendRequestSerializer(friend_request).data
-        RealtimeService.broadcast_user(friend_request.receiver.id, Event.FRIEND_REQUEST_CREATED, data)
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+
+        serializer.is_valid(raise_exception=True)
+
+        friend_request = serializer.save(sender=request.user)
+
+        data = FriendRequestSerializer(
+            friend_request,
+            context=self.get_serializer_context(),
+        ).data
+
+        for user_id in [friend_request.sender_id, friend_request.receiver_id]:
+            RealtimeService.broadcast_user(
+                user_id,
+                Event.FRIEND_REQUEST_CREATED,
+                data,
+            )
+
+        return Response(
+            data,
+            status=status.HTTP_201_CREATED,
+        )
+        
+    @action(detail=False, methods=["get"])
+    def sent(self, request):
+
+        queryset = self.filter_queryset(self.get_queryset())
+
+        serializer = self.get_serializer(queryset, many=True)
+
+        return Response(serializer.data)
         
     @action(detail=True, methods=['post'])
     def accept(self, request, pk=None):
@@ -62,36 +100,57 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
                 {"detail": "Only pending requests can be accepted."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+            
+        blocked = BlockUser.objects.filter(
+            Q(blocker=sender, blocked=receiver) | Q(blocker=receiver, blocked=sender).exist() 
+        )
         
-        with transaction.atomic():
-            friend_request.status = FriendRequest.Status.ACCEPTED
-            friend_request.save(update_fields=["status"])
-            
-            conversation = Conversation.objects.create(
-                type=Conversation.Type.PRIVATE
-            )
-            
-            participant1 = Participant.objects.create(
+        if blocked:
+            return Response({"detail": "Friend request is not allowed."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        friend_request.status = FriendRequest.Status.ACCEPTED
+        friend_request.save(update_fields=["status", "updated_at"])
+        
+        conversation = Conversation.objects.create(
+            type=Conversation.Type.PRIVATE
+        )
+        
+        Participant.objects.bulk_create([
+        
+            Participant.objects.create(
                 user=friend_request.sender,
                 conversation=conversation
-            )
+            ),
             
-            participant2 = Participant.objects.create(
+            Participant.objects.create(
                 user=friend_request.receiver,
                 conversation=conversation
             )
+        ])
             
         friend_request_data = FriendRequestSerializer(
-            friend_request
+            friend_request,
         ).data
         
-        RealtimeService.broadcast_user(friend_request.receiver.id, Event.FRIEND_REQUEST_ACCEPTED, friend_request_data)
-        RealtimeService.broadcast_user(friend_request.sender.id, Event.FRIEND_REQUEST_ACCEPTED, friend_request_data)
+        conversation_data = {
+            "id": str(conversation.id),
+            "type": conversation.type,
+            "participant_ids": [
+                friend_request.sender_id,
+                friend_request.receiver_id,
+            ],
+        }
         
-        RealtimeService.broadcast_conversation(conversation, Event.CONVERSATION_CREATED)
+        for user_id in [friend_request.sender_id, friend_request.receiver_id]:
         
-        return Response(
-            {"detail": "Friend request accepted."},
+            RealtimeService.broadcast_user(user_id, friend_request_data, Event.FRIEND_REQUEST_ACCEPTED)
+            RealtimeService.broadcast_user(user_id, Event.CONVERSATION_CREATED, conversation_data)
+        
+        return Response({
+            "detail": "Friend request accepted.",
+            "friend_request": friend_request_data,
+            "conversation": conversation_data,
+            },
             status=status.HTTP_200_OK,
         )
         
@@ -106,15 +165,20 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
             )
 
         friend_request.status = FriendRequest.Status.CANCELLED
-        friend_request.save(update_fields=["status"])
+        friend_request.save(update_fields=["status", "updated_at"])
         
-        friend_request_data = FriendRequestSerializer(friend_request).data
-        RealtimeService.broadcast_user(friend_request.receiver.id, Event.FRIEND_REQUEST_CANCELLED, friend_request_data)
-        RealtimeService.broadcast_user(friend_request.sender.id, Event.FRIEND_REQUEST_CANCELLED, friend_request_data)
+        data = FriendRequestSerializer(friend_request).data
+        
+        for user_id in [friend_request.sender_id, friend_request.receiver_id]:
+            RealtimeService.broadcast_user(
+                user_id,
+                Event.FRIEND_REQUEST_CANCELLED,
+                data,
+            )
 
         return Response(
-            FriendRequestSerializer(friend_request).data,
-            status=status.HTTP_200_OK
+            data,
+            status=status.HTTP_200_OK,
         )
         
 

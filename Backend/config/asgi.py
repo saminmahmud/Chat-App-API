@@ -18,14 +18,17 @@ django_asgi_app = get_asgi_application()
 # django.setup()
 
 from channels.routing import ProtocolTypeRouter, URLRouter
-from apps.realtime.middleware import JWTCookieAuthMiddleware
+from channels.security.websocket import AllowedHostsOriginValidator
+from apps.realtime.middleware import JWTAuthMiddlewareStack
 from apps.realtime.routing import websocket_urlpatterns
 
 
 application = ProtocolTypeRouter({
     "http": django_asgi_app,
-    "websocket": JWTCookieAuthMiddleware(
-        URLRouter(websocket_urlpatterns)
+    "websocket": AllowedHostsOriginValidator(
+        JWTAuthMiddlewareStack(
+            URLRouter(websocket_urlpatterns)
+        )
     ),
 })
 
