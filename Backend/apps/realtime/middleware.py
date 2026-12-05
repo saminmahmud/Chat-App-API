@@ -1,11 +1,8 @@
 from channels.middleware import BaseMiddleware
 from channels.sessions import CookieMiddleware
 from channels.db import database_sync_to_async
-
 from django.contrib.auth.models import AnonymousUser
-
 from dj_rest_auth.app_settings import api_settings
-
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework.exceptions import AuthenticationFailed

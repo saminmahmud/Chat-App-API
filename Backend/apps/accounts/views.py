@@ -5,6 +5,7 @@ from django.shortcuts import render
 from dj_rest_auth.views import LoginView
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets, mixins
+from apps.notifications.services import NotificationService
 from apps.accounts.models import BlockUser, FriendRequest
 from apps.accounts.permissions import IsEmailVerified
 from apps.accounts.serializers import LoginResponseSerializer, LoginUserSerializer
@@ -43,13 +44,19 @@ class FriendRequestViewSet(
     def get_queryset(self):
         user = self.request.user
 
-        if self.action == ["cancel", "sent"]:
-            return FriendRequest.objects.select_related("sender", "receiver").filter(sender=user)
-        
-        if self.action == ["list", "accept"]:
-            return FriendRequest.objects.select_related("sender", "receiver").filter(receiver=user)
-        
-        return FriendRequest.objects.select_related("sender", "receiver").filter(Q(sender=user) | Q(receiver=user))
+        queryset = FriendRequest.objects.select_related(
+            "sender", "receiver"
+        )
+
+        if self.action in ["cancel", "sent"]:
+            return queryset.filter(sender=user)
+
+        if self.action in ["list", "accept"]:
+            return queryset.filter(receiver=user)
+
+        return queryset.filter(
+            Q(sender=user) | Q(receiver=user)
+        )
     
     def get_serializer_class(self):
         if self.action == 'create':
@@ -65,17 +72,15 @@ class FriendRequestViewSet(
 
         friend_request = serializer.save(sender=request.user)
 
-        data = FriendRequestSerializer(
-            friend_request,
-            context=self.get_serializer_context(),
-        ).data
+        data = FriendRequestSerializer(friend_request).data
 
-        for user_id in [friend_request.sender_id, friend_request.receiver_id]:
-            RealtimeService.broadcast_user(
-                user_id,
-                Event.FRIEND_REQUEST_CREATED,
-                data,
-            )
+        RealtimeService.broadcast_user(
+            friend_request.receiver_id,
+            Event.FRIEND_REQUEST_CREATED,
+            data,
+        )
+        
+        NotificationService.friend_request_received(friend_request)
 
         return Response(
             data,
@@ -84,7 +89,6 @@ class FriendRequestViewSet(
         
     @action(detail=False, methods=["get"])
     def sent(self, request):
-
         queryset = self.filter_queryset(self.get_queryset())
 
         serializer = self.get_serializer(queryset, many=True)
@@ -116,13 +120,11 @@ class FriendRequestViewSet(
         )
         
         Participant.objects.bulk_create([
-        
-            Participant.objects.create(
+            Participant(
                 user=friend_request.sender,
                 conversation=conversation
             ),
-            
-            Participant.objects.create(
+            Participant(
                 user=friend_request.receiver,
                 conversation=conversation
             )
@@ -142,9 +144,11 @@ class FriendRequestViewSet(
         }
         
         for user_id in [friend_request.sender_id, friend_request.receiver_id]:
-        
-            RealtimeService.broadcast_user(user_id, friend_request_data, Event.FRIEND_REQUEST_ACCEPTED)
+            RealtimeService.broadcast_user(user_id, Event.FRIEND_REQUEST_ACCEPTED, friend_request_data)
             RealtimeService.broadcast_user(user_id, Event.CONVERSATION_CREATED, conversation_data)
+        
+        NotificationService.remove_friend_request_notification(friend_request)
+        NotificationService.friend_request_accepted(friend_request)
         
         return Response({
             "detail": "Friend request accepted.",
@@ -175,6 +179,8 @@ class FriendRequestViewSet(
                 Event.FRIEND_REQUEST_CANCELLED,
                 data,
             )
+        
+        NotificationService.remove_friend_request_notification(friend_request)
 
         return Response(
             data,

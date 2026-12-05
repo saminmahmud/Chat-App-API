@@ -57,12 +57,7 @@ class RealtimeService:
         )
 
     @classmethod
-    def broadcast_conversation(
-        cls,
-        conversation_id,
-        event,
-        data=None,
-    ):
+    def broadcast_conversation(cls, conversation_id, event, data=None):
 
         cls._broadcast(
             group_name=Group.conversation(conversation_id),
