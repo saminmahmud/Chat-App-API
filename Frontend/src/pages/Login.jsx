@@ -1,156 +1,274 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import toast from "react-hot-toast";
+import { useLoginMutation } from "../redux/features/authFeatures";
+import { normalizeApiError } from "../utils/normalizeApiError";
+import FieldErrors from "../components/common/FieldErrors";
+import PasswordInput from "../components/common/PasswordInput";
 
 export default function Login() {
-	const [data, setData] = useState({
-		email: "",
-		password: "",
-	});
+    const navigate = useNavigate();
 
-    const [showPassword, setShowPassword] = useState(false);
+    const [login, { isLoading }] = useLoginMutation();
 
-	const handleInputChange = (e) => {
-		const { name, value } = e.target;
-		setData((prevState) => ({
-			...prevState,
-			[name]: value,
-		}));
-	};
+    const [data, setData] = useState({
+        login: "",
+        password: "",
+    });
 
-	const handleLogin = (e) => {
-		e.preventDefault();
-		console.log("Logging in with email:", data.email);
-	};
+    const [fieldErrors, setFieldErrors] = useState({});
+    const [formErrors, setFormErrors] = useState([]);
 
-	return (
-		<div class="w-full max-w-[400px]">
-			{/*  Logo */}
-			<Link to="/" class="flex justify-center items-center gap-3 mb-6">
-				<span class="w-9 h-9 rounded-full bg-brand grid place-items-center">
-					<svg
-						class="w-5 h-5"
-						fill="currentColor"
-						viewBox="0 0 24 24"
-					>
-						<path d="M12 2C6.5 2 2 6.1 2 11.3c0 2.9 1.4 5.4 3.6 7.1V22l3.3-1.8c1 .3 2 .4 3.1.4 5.5 0 10-4.1 10-9.3S17.500 2 12 2z" />
-					</svg>
-				</span>
-				<span class="text-2xl font-extrabold">Talk</span>
-			</Link>
+    // Handle input changes
+    const handleInputChange = (e) => {
+        const { name, value } = e.target;
 
-			{/*  Login card */}
-			<form
-				id="login-form"
-				novalidate
-				class="bg-panel rounded-2xl border border-white/10 shadow-2xl p-6 space-y-4"
+        setData((prev) => ({
+            ...prev,
+            [name]: value,
+        }));
+
+        // Clear existing field errors
+        setFieldErrors((prev) => ({
+            ...prev,
+            [name]: [],
+        }));
+
+        setFormErrors([]);
+    };
+
+    // Client-side validation
+    const validateForm = () => {
+        const errors = {};
+
+        if (!data.login.trim()) {
+            errors.login = ["Username or email is required."];
+        }
+
+        if (!data.password) {
+            errors.password = ["Password is required."];
+        }
+
+        setFieldErrors(errors);
+
+        return Object.keys(errors).length === 0;
+    };
+
+    // Handle login
+    const handleLogin = async (e) => {
+        e.preventDefault();
+
+        if (isLoading) return;
+
+        setFieldErrors({});
+        setFormErrors([]);
+
+        if (!validateForm()) return;
+
+        try {
+            await login({
+                login: data.login.trim(),
+                password: data.password,
+            }).unwrap();
+
+            toast.success("Logged in successfully!");
+
+            setData({
+                login: "",
+                password: "",
+            });
+
+            navigate("/", { replace: true });
+
+        } catch (err) {
+            const error = normalizeApiError(err);
+
+            const knownFields = {};
+            const otherErrors = [...error.formErrors];
+
+            Object.entries(error.fieldErrors).forEach(
+                ([field, messages]) => {
+                    if (["login", "password"].includes(field)) {
+                        knownFields[field] = messages;
+                    } else {
+                        otherErrors.push(...messages);
+                    }
+                }
+            );
+
+            setFieldErrors(knownFields);
+            setFormErrors(otherErrors);
+
+            if (error.globalError) {
+                toast.error(error.globalError);
+            }
+        }
+    };
+
+    return (
+        <div className="w-full max-w-[400px]">
+
+            {/* Logo */}
+            <Link
+                to="/"
+                className="flex justify-center items-center gap-3 mb-6"
+            >
+                <span className="w-9 h-9 rounded-full bg-brand grid place-items-center">
+                    <svg
+                        className="w-5 h-5"
+                        fill="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path d="M12 2C6.5 2 2 6.1 2 11.3c0 2.9 1.4 5.4 3.6 7.1V22l3.3-1.8c1 .3 2 .4 3.1.4 5.5 0 10-4.1 10-9.3S17.500 2 12 2z" />
+                    </svg>
+                </span>
+
+                <span className="text-2xl font-extrabold">
+                    Talk
+                </span>
+            </Link>
+
+            {/* Login form */}
+            <form
+                id="login-form"
+                noValidate
                 onSubmit={handleLogin}
-			>
-				<div>
-					<h1 class="text-xl font-bold">Log in</h1>
-					<p class="text-sm text-muted mt-1">
-						Welcome back! Enter your details to continue.
-					</p>
-				</div>
+                aria-busy={isLoading}
+                className="bg-panel rounded-2xl border
+                    border-white/10 shadow-2xl p-6 space-y-4"
+            >
+                {/* Heading */}
+                <div>
+                    <h1 className="text-xl font-bold">
+                        Log in
+                    </h1>
 
-				<p
-					id="login-error"
-					class="hidden text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"
-					role="alert"
-				></p>
+                    <p className="text-sm text-muted mt-1">
+                        Welcome back! Enter your details to continue.
+                    </p>
+                </div>
 
-				<div>
-					<label
-						for="email"
-						class="block text-sm font-medium mb-1.5"
-					>
-						Email
-					</label>
-					<input
-						id="email"
-						name="email"
-						type="email"
-                        value={data.email} 
+                {/* Form-level errors */}
+                {formErrors.length > 0 && (
+                    <div
+                        role="alert"
+                        className="text-sm text-red-400 bg-red-500/10
+                            border border-red-500/30 rounded-lg
+                            px-3 py-2 space-y-1"
+                    >
+                        {formErrors.map((error, index) => (
+                            <p key={index}>{error}</p>
+                        ))}
+                    </div>
+                )}
+
+                {/* Username or Email */}
+                <div>
+                    <label
+                        htmlFor="login"
+                        className="block text-sm font-medium mb-1.5"
+                    >
+                        Username or Email
+                    </label>
+
+                    <input
+                        id="login"
+                        name="login"
+                        type="text"
+                        value={data.login}
                         onChange={handleInputChange}
-						autocomplete="email"
-						placeholder="abc@gmail.com"
-						class="w-full h-12 bg-hover rounded-lg px-4 text-[15px] outline-none placeholder:text-muted focus:ring-2 focus:ring-brand"
-					/>
-				</div>
+                        autoComplete="username"
+                        placeholder="Enter username or email"
+                        disabled={isLoading}
+                        aria-invalid={!!fieldErrors.login?.length}
+                        aria-describedby={
+                            fieldErrors.login?.length
+                                ? "login-error"
+                                : undefined
+                        }
+                        className={`w-full h-12 bg-hover rounded-lg
+                            px-4 text-[15px] outline-none
+                            placeholder:text-muted focus:ring-2
+                            disabled:opacity-60
+                            ${
+                                fieldErrors.login?.length
+                                    ? "ring-1 ring-red-500 focus:ring-red-500"
+                                    : "focus:ring-brand"
+                            }`}
+                    />
 
-				<div>
-					<div class="flex justify-between items-center mb-1.5">
-						<label for="password" class="text-sm font-medium">
-							Password
-						</label>
-						<a href="#" class="text-sm text-brand hover:underline">
-							Forgot password?
-						</a>
-					</div>
-					<div class="relative">
-						<input
-							id="password"
-							name="password"
-							type={showPassword? "text": "password"}
-							autocomplete="current-password"
-                            value={data.password} 
-                            onChange={handleInputChange}
-							placeholder="••••••••"
-							class="w-full h-12 bg-hover rounded-lg pl-4 pr-12 text-[15px] outline-none placeholder:text-muted focus:ring-2 focus:ring-brand"
-						/>
-						<button
-							type="button"
-							id="toggle-pass"
-							aria-label="Show password"
-                            onClick={()=> setShowPassword(!showPassword)}
-							class="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-white"
-						>
-							<svg
-								class="w-5 h-5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.8"
-								viewBox="0 0 24 24"
-							>
-								<path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z" />
-								<circle cx="12" cy="12" r="3" />
-							</svg>
-						</button>
-					</div>
-				</div>
+                    <FieldErrors
+                        id="login-error"
+                        errors={fieldErrors.login}
+                    />
+                </div>
 
-				<label class="flex items-center gap-2 text-sm text-muted cursor-pointer select-none">
-					<input
-						id="remember"
-						type="checkbox"
-						class="w-4 h-4 accent-brand"
-					/>{" "}
-					Remember me
-				</label>
+                {/* Password */}
+                <PasswordInput
+                    name="password"
+                    label="Password"
+                    value={data.password}
+                    onChange={handleInputChange}
+                    errors={fieldErrors.password}
+                    disabled={isLoading}
+                    autoComplete="current-password"
+                    labelAction={
+                        <Link
+                            to="/forgot-password"
+                            className="text-sm text-brand hover:underline"
+                        >
+                            Forgot password?
+                        </Link>
+                    }
+                />
 
-				<button
-					type="submit"
-					class="w-full h-12 rounded-lg bg-brand font-semibold hover:brightness-110"
-				>
-					Log in
-				</button>
+                {/* Submit button */}
+                <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full h-12 rounded-lg bg-brand
+                        font-semibold hover:brightness-110
+                        disabled:opacity-60 disabled:cursor-not-allowed
+                        flex items-center justify-center gap-2"
+                >
+                    {isLoading && (
+                        <span
+                            aria-hidden="true"
+                            className="w-5 h-5 rounded-full
+                                border-2 border-white/30
+                                border-t-white animate-spin"
+                        />
+                    )}
 
-				<div class="flex items-center gap-3 text-xs text-muted">
-					<span class="flex-1 h-px bg-white/10"></span>OR
-					<span class="flex-1 h-px bg-white/10"></span>
-				</div>
+                    {isLoading ? "Logging in..." : "Log in"}
+                </button>
 
-				<button
-					class="w-full h-12 rounded-lg bg-hover font-semibold hover:brightness-125"
-				>
-					<Link to="/register">Create new account</Link>
-				</button>
-			</form>
+                {/* Divider */}
+                <div className="flex items-center gap-3 text-xs text-muted">
+                    <span className="flex-1 h-px bg-white/10" />
+                    OR
+                    <span className="flex-1 h-px bg-white/10" />
+                </div>
 
-			<p class="text-center text-sm text-muted mt-5">
-				<Link to="/" class="hover:text-white">
-					← Back to home
-				</Link>
-			</p>
-		</div>
-	);
+                {/* Register */}
+                <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => navigate("/register")}
+                    className="w-full h-12 rounded-lg bg-hover
+                        font-semibold hover:brightness-125
+                        disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                    Create new account
+                </button>
+            </form>
+
+            {/* Back to home */}
+            <p className="text-center text-sm text-muted mt-5">
+                <Link to="/" className="hover:text-white">
+                    ← Back to home
+                </Link>
+            </p>
+        </div>
+    );
 }

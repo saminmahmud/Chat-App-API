@@ -254,7 +254,7 @@ ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 
-ACCOUNT_EMAIL_SUBJECT_PREFIX = "Chat-App | "
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "Talk | "
 
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:3000")
 BACKEND_URL = config("BACKEND_URL", default="http://localhost:8000")

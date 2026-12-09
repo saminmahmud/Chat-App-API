@@ -3,13 +3,13 @@ import { baseApi } from "../baseApi";
 export const authApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
         getMe: builder.query({
-            query: () => "/auth/user",
+            query: () => "auth/user/",
             providesTags: ["GetMe"],
         }),
         
         login: builder.mutation({
             query: (body) => ({
-                url: "/auth/login",
+                url: "auth/login/",
                 method: "POST",
                 body,
             })
@@ -17,13 +17,23 @@ export const authApi = baseApi.injectEndpoints({
 
         register: builder.mutation({
             query: (body) => ({
-                url: "/auth/register",
+                url: "auth/register/",
                 method: "POST",
                 body,
             })
         }),
 
+        logout: builder.mutation({
+            query: () => ({
+                url: "auth/logout/",
+                method: "POST",
+            }),
+
+            invalidatesTags: (result, error) =>
+                error ? [] : ["GetMe"],
+        }),
+
     })
 })
 
-export const { useGetMeQuery, useLoginMutation, useRegisterMutation } = authApi;
+export const { useGetMeQuery, useLoginMutation, useRegisterMutation, useLogoutMutation } = authApi;

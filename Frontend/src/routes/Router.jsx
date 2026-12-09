@@ -10,23 +10,23 @@ import PublicRoute from "./PublicRoute";
 
 export const router = createBrowserRouter([
   {
-    element: <PublicRoute />,
+    element: <MainLayout />,
     children: [
       {
-      element: <MainLayout />,
+      element: <PublicRoute />,
       children: [
           { path: "/", element: <Home /> },
           { path: "login", element: <Login /> },
           { path: "register", element: <Register /> },
       ],
+      },
+      {
+        element: <ProtectedRoute />,
+        children: [
+            { path: "chat", element: <Chat /> },
+        ],
       }
     ]
-  },
-  {
-    element: <ProtectedRoute />,
-    children: [
-        { path: "chat", element: <Chat /> },
-    ],
   },
 ]);
 

@@ -196,7 +196,6 @@ class BlockUserViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
     
     def get_serializer_class(self):
         if self.action == 'create':
-            print("CREATE SERIALIZER SELECTED")
             return BlockUserCreateSerializer
         return BlockUserSerializer
         
