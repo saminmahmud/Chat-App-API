@@ -4,7 +4,7 @@ import { Toaster } from "react-hot-toast";
 
 export default function MainLayout() {
   return (
-    <div className="bg-app text-white font-sans min-h-screen grid place-items-center p-4">
+    <div className="bg-app text-white font-sans min-h-screen">
       <Toaster position="top-right" />
       <Outlet />
     </div>

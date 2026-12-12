@@ -6,12 +6,14 @@ import OutgoingMessage from "../components/OutgoingMessage";
 import MessageInput from "../components/MessageInput";
 import CreateGroupModal from "../components/modals/CreateGroupModal";
 import PeopleModal from "../components/modals/PeopleModal";
+import NotificationModal from "../components/modals/NotificationModal";
 
 export default function Chat() {
 	const [selectedChat, setSelectedChat] = useState(null);
 	const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
-	const [groups, setGroups] = useState([]);
 	const [peopleModalOpen, setPeopleModalOpen] = useState(false);
+	const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
+	const [groups, setGroups] = useState([]);
 
 	const handleCreateGroup = (group) => {
 		setGroups((previousGroups) => [...previousGroups, group]);
@@ -34,8 +36,9 @@ export default function Chat() {
 				<Sidebar
 					onSelectChat={handleSelectChat}
 					onCreateGroup={() => setIsGroupModalOpen(true)}
-					groups={groups}
 					onShowPeople={() => setPeopleModalOpen(true)}
+					onShowNotifications={() => setIsNotificationModalOpen(true)}
+					groups={groups}
 				/>
 			</div>
 
@@ -61,6 +64,11 @@ export default function Chat() {
 			<PeopleModal
 				isOpen={peopleModalOpen}
 				onClose={() => setPeopleModalOpen(false)}
+			/>
+
+			<NotificationModal
+				isOpen={isNotificationModalOpen}
+				onClose={() => setIsNotificationModalOpen(false)}
 			/>
 		</div>
 	);

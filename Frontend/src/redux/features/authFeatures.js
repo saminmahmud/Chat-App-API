@@ -17,7 +17,7 @@ export const authApi = baseApi.injectEndpoints({
 
         register: builder.mutation({
             query: (body) => ({
-                url: "auth/register/",
+                url: "auth/registration/",
                 method: "POST",
                 body,
             })

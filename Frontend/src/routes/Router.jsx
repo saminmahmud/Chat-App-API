@@ -16,14 +16,14 @@ export const router = createBrowserRouter([
       element: <PublicRoute />,
       children: [
           { path: "/", element: <Home /> },
-          { path: "login", element: <Login /> },
-          { path: "register", element: <Register /> },
+          { path: "/login", element: <Login /> },
+          { path: "/register", element: <Register /> },
       ],
       },
       {
         element: <ProtectedRoute />,
         children: [
-            { path: "chat", element: <Chat /> },
+            { path: "/chat", element: <Chat /> },
         ],
       }
     ]
