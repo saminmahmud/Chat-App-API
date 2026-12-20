@@ -1,21 +1,18 @@
 from rest_framework.decorators import action
 from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import render
 from dj_rest_auth.views import LoginView
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets, mixins
 from apps.notifications.services import NotificationService
 from apps.accounts.models import BlockUser, FriendRequest
 from apps.accounts.permissions import IsEmailVerified
-from apps.accounts.serializers import LoginResponseSerializer, LoginUserSerializer
-from apps.realtime.services import RealtimeService
-from .serializers import BlockUserCreateSerializer, BlockUserSerializer, FriendRequestSerializer, FriendRequestCreateSerializer
+from apps.accounts.serializers import LoginResponseSerializer, LoginUserSerializer, UserMiniSerializer
+from .serializers import BlockUserCreateSerializer, BlockUserSerializer, FriendRequestSerializer, FriendRequestCreateSerializer, User
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from apps.conversations.models import Conversation, Participant
-from apps.realtime.events import Event
 
 
 class CustomLoginView(LoginView):
@@ -73,12 +70,6 @@ class FriendRequestViewSet(
         friend_request = serializer.save(sender=request.user)
 
         data = FriendRequestSerializer(friend_request).data
-
-        RealtimeService.broadcast_user(
-            friend_request.receiver_id,
-            Event.FRIEND_REQUEST_CREATED,
-            data,
-        )
         
         NotificationService.friend_request_received(friend_request)
 
@@ -143,10 +134,6 @@ class FriendRequestViewSet(
             ],
         }
         
-        for user_id in [friend_request.sender_id, friend_request.receiver_id]:
-            RealtimeService.broadcast_user(user_id, Event.FRIEND_REQUEST_ACCEPTED, friend_request_data)
-            RealtimeService.broadcast_user(user_id, Event.CONVERSATION_CREATED, conversation_data)
-        
         NotificationService.remove_friend_request_notification(friend_request)
         NotificationService.friend_request_accepted(friend_request)
         
@@ -173,20 +160,34 @@ class FriendRequestViewSet(
         
         data = FriendRequestSerializer(friend_request).data
         
-        for user_id in [friend_request.sender_id, friend_request.receiver_id]:
-            RealtimeService.broadcast_user(
-                user_id,
-                Event.FRIEND_REQUEST_CANCELLED,
-                data,
-            )
-        
         NotificationService.remove_friend_request_notification(friend_request)
 
         return Response(
             data,
             status=status.HTTP_200_OK,
         )
-        
+    
+    @action(detail=False, methods=["get"])
+    def you_may_know(self, request):
+        user = request.user
+        blocked_users = BlockUser.objects.filter(blocker=user).values_list('blocked_id', flat=True)
+        blocked_by_users = BlockUser.objects.filter(blocked=user).values_list('blocker_id', flat=True)
+        blocked_ids = set(blocked_users) | set(blocked_by_users)
+
+        friends_ids = FriendRequest.objects.filter(
+            Q(sender=user, status=FriendRequest.Status.ACCEPTED) |
+            Q(receiver=user, status=FriendRequest.Status.ACCEPTED)
+        ).values_list('sender_id', 'receiver_id')
+
+        friends_ids = set(friends_ids) - {user.id}
+
+        queryset = User.objects.exclude(
+            Q(id__in=blocked_ids) | Q(id__in=friends_ids) | Q(id=user.id)
+        )
+
+        serializer = UserMiniSerializer(queryset, many=True)
+
+        return Response(serializer.data)
 
 class BlockUserViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated, IsEmailVerified]

@@ -39,15 +39,6 @@ class RealtimeService:
         transaction.on_commit(publish)
 
     @classmethod
-    def broadcast_user(cls, user_id, event, data=None):
-
-        cls._broadcast(
-            group_name=Group.friends(user_id),
-            event=event,
-            data=data,
-        )
-
-    @classmethod
     def broadcast_notification(cls, user_id, event, data=None):
 
         cls._broadcast(
