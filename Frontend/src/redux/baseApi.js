@@ -8,6 +8,6 @@ export const baseApi = createApi({
         baseUrl: BASE_URL,
         credentials: 'include',
     }),
-    tagTypes: ["GetMe"],
+    tagTypes: ["GetMe", "FriendRequests", "YouMayKnow"],
     endpoints: () => ({}),
 });

@@ -116,16 +116,16 @@ class FriendRequestCreateSerializer(serializers.ModelSerializer):
         receiver = validated_data["receiver"]
         
         blocked = BlockUser.objects.filter(
-            Q(blocker=sender, blocked=receiver) | Q(blocker=receiver, blocked=sender).exist() 
-        )
+            Q(blocker=sender, blocked=receiver) | Q(blocker=receiver, blocked=sender)
+        ).exists() 
         
         if blocked:
             raise serializers.ValidationError({"receiver": "Friend request is not allowed."})
         
         existing_request = FriendRequest.objects.filter(
-            Q(blocker=sender, blocked=receiver) | Q(blocker=receiver, blocked=sender).exist(),
+            Q(sender=sender, receiver=receiver) | Q(sender=receiver, receiver=sender),
             status__in=[FriendRequest.Status.PENDING, FriendRequest.Status.ACCEPTED,]
-        )
+        ).first()
         
         if existing_request:
             if (existing_request.status == FriendRequest.Status.ACCEPTED):

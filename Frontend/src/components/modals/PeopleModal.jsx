@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Loading from "../common/Loading";
+import { useFriendRequestsQuery, useYouMayKnowQuery } from "../../redux/features/friendRequestFeatures";
+import FriendRequests from "../FriendRequests";
+import PeopleYouMayKnow from "../PeopleYouMayKnow";
 
 const people = [
 	{
@@ -31,14 +34,25 @@ const people = [
 export default function PeopleModal({ isOpen, onClose }) {
 	const [search, setSearch] = useState("");
 	const [activeTab, setActiveTab] = useState("friend-requests");
+	const { data: friendRequests, isLoading: isFriendRequestsLoading, refetch: refetchFriendRequests } = useFriendRequestsQuery(undefined, {skip: !isOpen || activeTab !== "friend-requests"});
+	const { data: youMayKnow, isLoading: isYouMayKnowLoading, refetch: refetchYouMayKnow } = useYouMayKnowQuery(undefined, {skip: !isOpen || activeTab !== "people-you-may-know"});
+
+	useEffect(() => {
+		if (!isOpen) return;
+
+		if(activeTab === "friend-requests") {
+			refetchFriendRequests();
+		}
+		else if(activeTab === "people-you-may-know") {
+			refetchYouMayKnow();
+		}
+	}, [isOpen, activeTab, refetchFriendRequests, refetchYouMayKnow]);
 
 	const handleClose = () => {
 		onClose();
 	};
 
 	if (!isOpen) return null;
-
-	console.log(activeTab);
 
 	return (
 		<div
@@ -115,37 +129,25 @@ export default function PeopleModal({ isOpen, onClose }) {
 				</div>
 
 				<div className="flex-1 overflow-y-auto scroll-thin px-2 pb-2 space-y-1 my-5">
-					{!people.length ? (
-						<p className="text-[15px] text-muted text-center mt-4">
-							No people found
-						</p>
-					) : (
-						people.map((person) => (
-							<button
-								key={person.id}
-								type="button"
-								// aria-pressed={isSelected}
-								className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 text-left"
-							>
-								<span
-									className={`w-10 h-10 rounded-full shrink-0 ${person.grad}`}
-								/>
-								<span className="flex-1 text-[15px]">
-									{person.name}
-								</span>
+					{	
+						(activeTab === "friend-requests" && isFriendRequestsLoading) ? (
+							<div className="flex items-center justify-center h-full">
+								<Loading />
+							</div>
+						):(activeTab === "friend-requests" && !isFriendRequestsLoading) ? (
+							<FriendRequests friendRequests={friendRequests} />
+						): null
+					}
 
-								{person.request == "Confirmed" ? (
-									<button className="py-1 px-5 rounded-lg bg-brand text-[15px] disabled:opacity-40 disabled:cursor-not-allowed enabled:hover:brightness-110">
-										Confirm
-									</button>
-								) : (
-									<button className="py-1 px-5 rounded-lg bg-brand text-[15px] disabled:opacity-40 disabled:cursor-not-allowed enabled:hover:brightness-110">
-										Add friend
-									</button>
-								)}
-							</button>
-						))
-					)}
+					{	
+						(activeTab === "people-you-may-know" && isYouMayKnowLoading) ? (
+							<div className="flex items-center justify-center h-full">
+								<Loading />
+							</div>
+						):(activeTab === "people-you-may-know" && !isYouMayKnowLoading) ? (
+							<PeopleYouMayKnow youMayKnow={youMayKnow} />
+						) : null
+					}
 				</div>
 			</div>
 		</div>

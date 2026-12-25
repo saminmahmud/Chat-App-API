@@ -45,11 +45,11 @@ class FriendRequestViewSet(
             "sender", "receiver"
         )
 
-        if self.action in ["cancel", "sent"]:
-            return queryset.filter(sender=user)
+        if self.action == "sent":
+            return queryset.filter(sender=user, status=FriendRequest.Status.PENDING)
 
         if self.action in ["list", "accept"]:
-            return queryset.filter(receiver=user)
+            return queryset.filter(receiver=user, status=FriendRequest.Status.PENDING)
 
         return queryset.filter(
             Q(sender=user) | Q(receiver=user)
@@ -97,8 +97,15 @@ class FriendRequestViewSet(
             )
             
         blocked = BlockUser.objects.filter(
-            Q(blocker=sender, blocked=receiver) | Q(blocker=receiver, blocked=sender).exist() 
-        )
+            Q(
+                blocker=friend_request.sender,
+                blocked=friend_request.receiver
+            ) |
+            Q(
+                blocker=friend_request.receiver,
+                blocked=friend_request.sender
+            )
+        ).exists()
         
         if blocked:
             return Response({"detail": "Friend request is not allowed."}, status=status.HTTP_400_BAD_REQUEST)
@@ -147,6 +154,16 @@ class FriendRequestViewSet(
         
     @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
+        print("Logged-in user:", request.user.id)
+        print("Requested ID:", pk)
+        print(
+            FriendRequest.objects.filter(pk=pk).values(
+                "id",
+                "sender_id",
+                "receiver_id",
+                "status"
+            ).first()
+        )
         friend_request = self.get_object()
 
         if friend_request.status != FriendRequest.Status.PENDING:
@@ -175,11 +192,20 @@ class FriendRequestViewSet(
         blocked_ids = set(blocked_users) | set(blocked_by_users)
 
         friends_ids = FriendRequest.objects.filter(
-            Q(sender=user, status=FriendRequest.Status.ACCEPTED) |
-            Q(receiver=user, status=FriendRequest.Status.ACCEPTED)
+            Q(sender=user, status__in=[
+                FriendRequest.Status.PENDING,
+                FriendRequest.Status.ACCEPTED,
+            ]) |
+            Q(receiver=user, status__in=[
+                FriendRequest.Status.PENDING,
+                FriendRequest.Status.ACCEPTED,
+            ])
         ).values_list('sender_id', 'receiver_id')
 
-        friends_ids = set(friends_ids) - {user.id}
+        friends_ids = {
+            receiver_id if sender_id == user.id else sender_id
+            for sender_id, receiver_id in friends_ids
+        }
 
         queryset = User.objects.exclude(
             Q(id__in=blocked_ids) | Q(id__in=friends_ids) | Q(id=user.id)
