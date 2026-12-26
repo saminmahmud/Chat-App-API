@@ -19,24 +19,67 @@ class ParticipantMiniSerializer(serializers.ModelSerializer):
 
 
 class ConversationListSerializer(serializers.ModelSerializer):
-    participants = ParticipantMiniSerializer(many=True, read_only=True)
+    name = serializers.SerializerMethodField()
+    image = serializers.SerializerMethodField()
     last_message = MessageMiniSerializer(read_only=True)
     unread_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Conversation
-        fields = ("id", "type", "name", "image", "participants", "updated_at", "last_message", "unread_count")
+        fields = ("id", "type", "name", "image", "updated_at", "last_message", "unread_count")
         
-    def get_unread_count(self, obj):
-        request = self.context.get("request")
+    def get_current_user(self):
         user = self.context.get("user")
-        
+        request = self.context.get("request")
+
         if not user and request:
             user = request.user
-            
+
+        return user
+
+    def get_other_user(self, obj):
+        user = self.get_current_user()
+
+        if not user:
+            return None
+
+        for participant in obj.participants.all():
+            if participant.user_id != user.id:
+                return participant.user
+
+        return None
+
+    def get_name(self, obj):
+        if obj.type == Conversation.Type.PRIVATE:
+            other_user = self.get_other_user(obj)
+
+            return other_user.username if other_user else None
+
+        return obj.name
+
+    def get_image(self, obj):
+        if obj.type == Conversation.Type.PRIVATE:
+            other_user = self.get_other_user(obj)
+            image = other_user.profile_picture if other_user else None
+        else:
+            image = obj.image
+
+        if not image:
+            return None
+
+        request = self.context.get("request")
+
+        if request:
+            return request.build_absolute_uri(image.url)
+
+        return image.url
+
+    def get_unread_count(self, obj):
+        user = self.get_current_user()
+
         if not user:
             return 0
-        
+
         participant = obj.participants.filter(user=user).first()
 
         if not participant:
@@ -45,7 +88,9 @@ class ConversationListSerializer(serializers.ModelSerializer):
         last_read_message = participant.last_read_message
 
         if last_read_message:
-            return obj.messages.filter(created_at__gt=last_read_message.created_at).count()
+            return obj.messages.filter(
+                created_at__gt=last_read_message.created_at
+            ).count()
 
         return obj.messages.count()
 

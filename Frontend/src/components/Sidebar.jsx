@@ -3,17 +3,35 @@ import Header from "./Header";
 import SearchBar from "./SearchBar";
 import Stories from "./Stories";
 
-export default function Sidebar({ onSelectChat, onCreateGroup, groups, onShowPeople, onShowNotifications }) {
+export default function Sidebar({
+    conversations,
+    isLoading,
+    isError,
+    onSelectChat,
+    onCreateGroup,
+    onShowPeople,
+    onShowNotifications
+}) {
+    return (
+        <aside className="w-[442px] max-md:w-full shrink-0 bg-panel border-r border-white/10 flex flex-col">
 
-	return (
-		<aside className="w-[442px] max-md:w-full shrink-0 bg-panel border-r border-white/10 flex flex-col">
-			<Header onCreateGroup={onCreateGroup} onShowPeople={onShowPeople} onShowNotifications={onShowNotifications} />
+            <Header
+                onCreateGroup={onCreateGroup}
+                onShowPeople={onShowPeople}
+                onShowNotifications={onShowNotifications}
+            />
 
-			<SearchBar />
+            <SearchBar />
 
-			<Stories />
+            <Stories />
 
-			<ConversationList onSelectChat={onSelectChat} groups={groups} />
-		</aside>
-	);
+            <ConversationList
+                conversations={conversations}
+                isLoading={isLoading}
+                isError={isError}
+                onSelectChat={onSelectChat}
+            />
+
+        </aside>
+    );
 }

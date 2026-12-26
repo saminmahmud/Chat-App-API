@@ -6,7 +6,7 @@ export default function MessageInput() {
 					className="w-7 h-7"
 					fill="none"
 					stroke="currentColor"
-					stroke-width="1.8"
+					strokeWidth="1.8"
 					viewBox="0 0 24 24"
 				>
 					<circle cx="12" cy="12" r="9.5" />
@@ -18,7 +18,7 @@ export default function MessageInput() {
 					className="w-7 h-7"
 					fill="none"
 					stroke="currentColor"
-					stroke-width="1.8"
+					strokeWidth="1.8"
 					viewBox="0 0 24 24"
 				>
 					<rect x="3" y="3" width="18" height="18" rx="3" />
@@ -31,7 +31,7 @@ export default function MessageInput() {
 					className="w-7 h-7"
 					fill="none"
 					stroke="currentColor"
-					stroke-width="1.8"
+					strokeWidth="1.8"
 					viewBox="0 0 24 24"
 				>
 					<path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1121 12z" />
@@ -45,7 +45,7 @@ export default function MessageInput() {
 				<input
 					id="msg-input"
 					type="text"
-					autocomplete="off"
+					autoComplete="off"
 					placeholder="Aa"
 					className="flex-1 bg-transparent outline-none text-[15px] text-white placeholder:text-muted"
 				/>
@@ -54,13 +54,13 @@ export default function MessageInput() {
 						className="w-6 h-6"
 						fill="none"
 						stroke="currentColor"
-						stroke-width="1.8"
+						strokeWidth="1.8"
 						viewBox="0 0 24 24"
 					>
 						<circle cx="12" cy="12" r="9" />
 						<path
 							d="M8.5 14.5a4.5 4.5 0 007 0M9 9.5v.01M15 9.5v.01"
-							stroke-linecap="round"
+							strokeLinecap="round"
 						/>
 					</svg>
 				</button>
@@ -77,8 +77,8 @@ export default function MessageInput() {
 					className="w-8 h-8"
 					fill="none"
 					stroke="currentColor"
-					stroke-width="1.8"
-					stroke-linejoin="round"
+					strokeWidth="1.8"
+					strokeLinejoin="round"
 					viewBox="0 0 24 24"
 				>
 					<path d="M21.5 2.5L2.5 10l7.5 3 3 7.5zM10 13l11.5-10.5" />

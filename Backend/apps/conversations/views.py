@@ -16,6 +16,12 @@ class ConversationViewSet(viewsets.ModelViewSet):
     queryset = Conversation.objects.select_related('created_by', 'last_message', 'last_message__sender').prefetch_related('participants__user')
     permission_classes = [IsAuthenticated, IsEmailVerified]
     
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            participants__user=self.request.user,
+            participants__left_at__isnull=True,
+        )
+        
     def get_serializer_class(self):
         if self.action == 'list':
             return ConversationListSerializer

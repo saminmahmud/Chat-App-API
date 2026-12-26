@@ -23,7 +23,7 @@ export default function Header({ onCreateGroup, onShowPeople, onShowNotification
 						className="w-5 h-5"
 						fill="none"
 						stroke="currentColor"
-						stroke-width="1.8"
+						strokeWidth="1.8"
 						viewBox="0 0 24 24"
 					>
 						<circle cx="9" cy="8" r="3.5" />
@@ -40,7 +40,7 @@ export default function Header({ onCreateGroup, onShowPeople, onShowNotification
 						className="w-5 h-5"
 						fill="none"
 						stroke="currentColor"
-						stroke-width="2"
+						strokeWidth="2"
 						viewBox="0 0 24 24"
 					>
 						<path d="M12 5v14M5 12h14" />
@@ -73,7 +73,7 @@ export default function Header({ onCreateGroup, onShowPeople, onShowNotification
 						className="w-5 h-5"
 						fill="none"
 						stroke="currentColor"
-						stroke-width="1.8"
+						strokeWidth="1.8"
 						viewBox="0 0 24 24"
 					>
 						<circle cx="12" cy="12" r="3" />

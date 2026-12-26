@@ -85,7 +85,7 @@ export default function PeopleModal({ isOpen, onClose }) {
 							className="w-5 h-5"
 							fill="none"
 							stroke="currentColor"
-							stroke-width="2"
+							strokeWidth="2"
 							viewBox="0 0 24 24"
 						>
 							<path d="M6 6l12 12M18 6L6 18" />
@@ -100,7 +100,7 @@ export default function PeopleModal({ isOpen, onClose }) {
 							className="w-4 h-4"
 							fill="none"
 							stroke="currentColor"
-							stroke-width="2"
+							strokeWidth="2"
 							viewBox="0 0 24 24"
 						>
 							<circle cx="11" cy="11" r="7" />
@@ -110,7 +110,7 @@ export default function PeopleModal({ isOpen, onClose }) {
 							id="member-search"
 							type="text"
 							placeholder="Search people"
-							autocomplete="off"
+							autoComplete="off"
 							value={search}
 							onChange={(event) => setSearch(event.target.value)}
 							className="bg-transparent outline-none w-full text-[15px] placeholder:text-muted text-white"

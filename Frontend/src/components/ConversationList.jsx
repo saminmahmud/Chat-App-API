@@ -1,54 +1,81 @@
-const conversations = [
-		{
-			id: 1,
-			name: "Samin Mahmud",
-			lastMessage: "You: আসসালামু আলাইকুম!",
-            isActive: true
-		},
-		{
-			id: 2,
-			name: "Anika Tabassum",
-			lastMessage: "Sent a photo",
-            isActive: false
-		},
-		{
-			id: 3,
-			name: "Fahim Ahmed",
-			lastMessage: "See you later!",
-            isActive: true
-		},
-	];
+import ConversationImage from "./common/ConversationImage";
+import Loading from "./common/Loading";
 
-export default function ConversationList({ onSelectChat, groups = [] }) {
-	const allConversations = [...conversations, ...groups];
+export default function ConversationList({
+    conversations = [],
+    isLoading,
+    isError,
+    onSelectChat
+}) {
+    if (isLoading) {
+        return <Loading />;
+    }
 
-	return (
-		<div
-			id="chat-list"
-			className="flex-1 overflow-y-auto scroll-thin px-2 pb-2 space-y-1"
-		>
-			{allConversations.map((chat) => (
+    if (isError) {
+        return (
+            <p className="p-4 text-sm text-red-400 text-center">
+                Failed to load conversations.
+            </p>
+        );
+    }
+
+    if (conversations.length === 0) {
+        return (
+            <p className="p-4 text-sm text-muted text-center">
+                No conversations found.
+            </p>
+        );
+    }
+
+    return (
+        <div
+            id="chat-list"
+            className="flex-1 overflow-y-auto scroll-thin px-2 pb-2 space-y-1"
+        >
+            {conversations.map((chat) => (
                 <button
-                key={chat.id}
-                onClick={() => onSelectChat(chat)}
-                className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 text-left">
-                <div className="relative shrink-0">
-                    <div className="w-[60px] h-[60px] rounded-full bg-gradient-to-br from-zinc-300 to-zinc-900 shrink-0" />
-                    {chat.isActive && (
-                        <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-online border-2 border-panel" />
-                    )}
-                </div>
-                <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold truncate">
-                    {chat.name}
-                    </h3>
+                    key={chat.id}
+                    onClick={() => onSelectChat(chat)}
+                    className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 text-left"
+                >
+                    {/* Conversation Image */}
+                    <div className="relative shrink-0">
+                        {chat.image ? (
+                            <img
+                                src={chat.image}
+                                alt={chat.name}
+                                className="w-[60px] h-[60px] rounded-full object-cover"
+                            />
+                        ) : (
+                            <ConversationImage name={chat.name} type={chat.type} />
+                        )}
+                    </div>
 
-                    <p className="text-sm text-muted truncate">
-                    {chat.lastMessage}
-                    </p>
-                </div>
+                    {/* Conversation Details */}
+                    <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold truncate">
+                            {chat.name}
+                        </h3>
+
+                        <p className={`text-sm truncate ${
+                            chat.unread_count > 0
+                                ? "text-white font-medium"
+                                : "text-muted"
+                        }`}>
+                            {chat.last_message?.content || "No messages yet"}
+                        </p>
+                    </div>
+
+                    {/* Unread Message Count */}
+                    {chat.unread_count > 0 && (
+                        <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-green-500 text-white text-xs font-semibold flex items-center justify-center">
+                            {chat.unread_count > 99
+                                ? "99+"
+                                : chat.unread_count}
+                        </span>
+                    )}
                 </button>
             ))}
-		</div>
-	);
+        </div>
+    );
 }
