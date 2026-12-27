@@ -13,7 +13,7 @@ import { useGetConversationsQuery } from "../redux/features/conversationFeatures
 export default function Chat() {
 
     const [selectedChatId, setSelectedChatId] = useState(null);
-
+    const [searchTerm, setSearchTerm] = useState("");
     const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
     const [peopleModalOpen, setPeopleModalOpen] = useState(false);
     const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
@@ -23,7 +23,7 @@ export default function Chat() {
         data: conversations = [],
         isLoading,
         isError
-    } = useGetConversationsQuery();
+    } = useGetConversationsQuery(searchTerm);
 
     // Find selected conversation
     const selectedChat = conversations.find(
@@ -55,6 +55,8 @@ export default function Chat() {
                     conversations={conversations}
                     isLoading={isLoading}
                     isError={isError}
+                    searchTerm={searchTerm}
+                    onSearchChange={(e) => setSearchTerm(e.target.value)}
                     onSelectChat={handleSelectChat}
                     onCreateGroup={() => setIsGroupModalOpen(true)}
                     onShowPeople={() => setPeopleModalOpen(true)}

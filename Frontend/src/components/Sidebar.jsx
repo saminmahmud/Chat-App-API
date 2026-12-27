@@ -7,10 +7,12 @@ export default function Sidebar({
     conversations,
     isLoading,
     isError,
+    searchTerm,
+    onSearchChange,
     onSelectChat,
     onCreateGroup,
     onShowPeople,
-    onShowNotifications
+    onShowNotifications,
 }) {
     return (
         <aside className="w-[442px] max-md:w-full shrink-0 bg-panel border-r border-white/10 flex flex-col">
@@ -21,7 +23,10 @@ export default function Sidebar({
                 onShowNotifications={onShowNotifications}
             />
 
-            <SearchBar />
+            <SearchBar
+                searchTerm={searchTerm}
+                onSearchChange={onSearchChange}
+            />
 
             <Stories />
 
