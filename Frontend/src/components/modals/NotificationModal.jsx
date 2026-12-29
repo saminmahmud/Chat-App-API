@@ -1,66 +1,20 @@
 import { useState } from "react";
+import { useGetNotificationsQuery, useGetUnreadNotificationsQuery } from "../../redux/features/notificationFeatures";
+import Loading from "../common/Loading";
+import { FetchError } from "../common/FetchError";
 
-const initialNotifications = [
-    {
-        id: 1,
-        sender: "Anika Tabassum",
-        description: "sent you a friend request.",
-        notification_type: "friend_request",
-        is_read: false,
-        created_at: "2 minutes ago",
-        grad: "bg-[radial-gradient(circle_at_50%_85%,#f5c26b,#6b3f1d_45%,#1a1108)]",
-    },
-    {
-        id: 2,
-        sender: "Fahim Ahmed",
-        description: "reacted to your story.",
-        notification_type: "story_react",
-        is_read: false,
-        created_at: "15 minutes ago",
-        grad: "bg-gradient-to-br from-zinc-300 via-zinc-600 to-zinc-900",
-    },
-    {
-        id: 3,
-        sender: "Rakib Hasan",
-        description: "added a new story.",
-        notification_type: "story_upload",
-        is_read: true,
-        created_at: "1 hour ago",
-        grad: "bg-gradient-to-br from-stone-300 via-red-700 to-stone-800",
-    },
-    {
-        id: 4,
-        sender: "Sumaiya Akter",
-        description: "sent you a friend request.",
-        notification_type: "friend_request",
-        is_read: true,
-        created_at: "3 hours ago",
-        grad: "bg-gradient-to-br from-emerald-300 via-teal-600 to-sky-800",
-    },
-    {
-        id: 5,
-        sender: null,
-        description: "Your story has expired.",
-        notification_type: "story_expired",
-        is_read: true,
-        created_at: "Yesterday",
-        grad: "bg-hover",
-    },
-];
 
 export default function NotificationModal({ isOpen, onClose }) {
-    const [notifications, setNotifications] = useState(initialNotifications);
+    const { data: notifications = [], isLoading: isLoadingNotifications, isFetching: isFetchingNotifications, isError: isErrorNotifications } = useGetNotificationsQuery();
+    const {data:unreadCount = { unread_count: 0 }} = useGetUnreadNotificationsQuery();
     const [activeTab, setActiveTab] = useState("all");
 
-    const unreadCount = notifications.filter(
-        (notification) => !notification.is_read
-    ).length;
-
+    // Filter notifications
     const filteredNotifications =
         activeTab === "unread"
             ? notifications.filter(
-                  (notification) => !notification.is_read
-              )
+                (notification) => !notification.is_read
+            )
             : notifications;
 
     const handleClose = () => {
@@ -68,26 +22,16 @@ export default function NotificationModal({ isOpen, onClose }) {
         onClose();
     };
 
-    const markAsRead = (id) => {
-        setNotifications((prev) =>
-            prev.map((notification) =>
-                notification.id === id
-                    ? { ...notification, is_read: true }
-                    : notification
-            )
-        );
-    };
-
-    const markAllAsRead = () => {
-        setNotifications((prev) =>
-            prev.map((notification) => ({
-                ...notification,
-                is_read: true,
-            }))
-        );
-    };
-
     if (!isOpen) return null;
+
+    if (isLoadingNotifications || isFetchingNotifications ) {
+        return <Loading />;
+    }
+    
+    if (isErrorNotifications) {
+        return <FetchError />;
+    }
+
 
     return (
         <div
@@ -161,9 +105,9 @@ export default function NotificationModal({ isOpen, onClose }) {
                         >
                             Unread
 
-                            {unreadCount > 0 && (
+                            {unreadCount.unread_count > 0 && (
                                 <span className="min-w-5 h-5 px-1 rounded-full bg-brand text-white text-[11px] grid place-items-center">
-                                    {unreadCount}
+                                    {unreadCount.unread_count}
                                 </span>
                             )}
                         </button>
@@ -171,8 +115,8 @@ export default function NotificationModal({ isOpen, onClose }) {
 
                     <button
                         type="button"
-                        onClick={markAllAsRead}
-                        disabled={unreadCount === 0}
+                        // onClick={markAllAsRead}
+                        disabled={unreadCount.unread_count === 0}
                         className="text-[13px] font-semibold text-brand hover:underline disabled:opacity-40 disabled:cursor-not-allowed disabled:no-underline"
                     >
                         Mark all as read
@@ -217,7 +161,6 @@ export default function NotificationModal({ isOpen, onClose }) {
                             <button
                                 key={notification.id}
                                 type="button"
-                                onClick={() => markAsRead(notification.id)}
                                 className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors ${
                                     !notification.is_read
                                         ? "bg-brand/5 hover:bg-brand/10"
@@ -226,42 +169,11 @@ export default function NotificationModal({ isOpen, onClose }) {
                             >
                                 {/* Sender avatar */}
                                 <div className="relative shrink-0">
-
-                                    <div
-                                        className={`w-12 h-12 rounded-full grid place-items-center ${notification.grad}`}
-                                    >
-                                        {!notification.sender && (
-                                            <svg
-                                                className="w-6 h-6 text-muted"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                strokeWidth="1.8"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                viewBox="0 0 24 24"
-                                            >
-                                                <circle cx="12" cy="12" r="9" />
-                                                <path d="M12 7v5l3 2" />
-                                            </svg>
-                                        )}
-                                    </div>
-
-                                    {/* Notification type icon */}
-                                    <span
-                                        className={`absolute -bottom-1 -right-1 w-6 h-6 rounded-full border-2 border-panel grid place-items-center text-white ${
-                                            notification.notification_type === "story_react"
-                                                ? "bg-red-500"
-                                                : notification.notification_type === "story_upload"
-                                                  ? "bg-emerald-500"
-                                                  : notification.notification_type === "story_expired"
-                                                    ? "bg-zinc-600"
-                                                    : "bg-brand"
-                                        }`}
-                                    >
-                                        <NotificationTypeIcon
-                                            type={notification.notification_type}
-                                        />
-                                    </span>
+                                    <img
+                                        src={notification.sender?.profile_picture || "/user.svg"}
+                                        alt="Sender profile"
+                                        className="w-12 h-12 rounded-full object-cover"
+                                    />
                                 </div>
 
                                 {/* Notification content */}
@@ -273,12 +185,6 @@ export default function NotificationModal({ isOpen, onClose }) {
                                                 : "text-white"
                                         }`}
                                     >
-                                        {notification.sender && (
-                                            <span className="font-semibold text-white">
-                                                {notification.sender}{" "}
-                                            </span>
-                                        )}
-
                                         {notification.description}
                                     </p>
 
@@ -289,7 +195,7 @@ export default function NotificationModal({ isOpen, onClose }) {
                                                 : "text-brand font-medium"
                                         }`}
                                     >
-                                        {notification.created_at}
+                                        {new Date(notification.created_at).toLocaleString()}
                                     </p>
                                 </div>
 
@@ -311,9 +217,9 @@ export default function NotificationModal({ isOpen, onClose }) {
                         className="text-[13px] text-muted"
                         aria-live="polite"
                     >
-                        {unreadCount === 0
+                        {unreadCount.unread_count === 0
                             ? "No unread notifications"
-                            : `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`}
+                            : `${unreadCount.unread_count} unread notification${unreadCount.unread_count === 1 ? "" : "s"}`}
                     </p>
 
                     <button
@@ -326,50 +232,5 @@ export default function NotificationModal({ isOpen, onClose }) {
                 </div>
             </div>
         </div>
-    );
-}
-
-
-function NotificationTypeIcon({ type }) {
-    return (
-        <svg
-            className="w-3.5 h-3.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            viewBox="0 0 24 24"
-        >
-            {type === "friend_request" && (
-                <>
-                    <circle cx="9" cy="7" r="4" />
-                    <path d="M2 21v-2a7 7 0 0114 0v2" />
-                    <path d="M19 8v6M16 11h6" />
-                </>
-            )}
-
-            {type === "story_react" && (
-                <path
-                    fill="currentColor"
-                    stroke="none"
-                    d="M12 21S2 14.5 2 7.5A5.5 5.5 0 0112 4a5.5 5.5 0 0110 3.5C22 14.5 12 21 12 21z"
-                />
-            )}
-
-            {type === "story_upload" && (
-                <>
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 8v8M8 12h8" />
-                </>
-            )}
-
-            {type === "story_expired" && (
-                <>
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 2" />
-                </>
-            )}
-        </svg>
     );
 }

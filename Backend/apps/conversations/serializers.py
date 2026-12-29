@@ -53,7 +53,7 @@ class ConversationListSerializer(serializers.ModelSerializer):
         if obj.type == Conversation.Type.PRIVATE:
             other_user = self.get_other_user(obj)
 
-            return other_user.username if other_user else None
+            return f"{other_user.first_name} {other_user.last_name}" if other_user else None
 
         return obj.name
 
