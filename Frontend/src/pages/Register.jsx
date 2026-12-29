@@ -16,6 +16,8 @@ export default function Register() {
         email: "",
         password1: "",
         password2: "",
+        first_name: "",
+        last_name: "",
     });
 
     const [fieldErrors, setFieldErrors] = useState({});
@@ -43,6 +45,14 @@ export default function Register() {
     // Client-side validation
     const validateForm = () => {
         const errors = {};
+
+        if (!data.first_name.trim()) {
+            errors.first_name = ["First name is required."];
+        }
+
+        if (!data.last_name.trim()) {
+            errors.last_name = ["Last name is required."];
+        }
 
         if (!data.email.trim()) {
             errors.email = ["Email is required."];
@@ -88,6 +98,8 @@ export default function Register() {
 
             setData({
                 email: "",
+                first_name: "",
+                last_name: "",
                 password1: "",
                 password2: "",
             });
@@ -102,7 +114,7 @@ export default function Register() {
 
             Object.entries(error.fieldErrors).forEach(
                 ([field, messages]) => {
-                    if (["email", "password1", "password2"].includes(field)) {
+                    if (["email", "password1", "password2", "first_name", "last_name"].includes(field)) {
                         knownFields[field] = messages;
                     } else {
                         otherErrors.push(...messages);
@@ -176,6 +188,91 @@ export default function Register() {
                             ))}
                         </div>
                     )}
+
+                    {/* First Name & Last Name */}
+                    <div className="grid grid-cols-2 gap-3">
+                        {/* First Name */}
+                        <div>
+                            <label
+                                htmlFor="first_name"
+                                className="block text-sm font-medium mb-1.5"
+                            >
+                                First Name
+                            </label>
+
+                            <input
+                                id="first_name"
+                                type="text"
+                                name="first_name"
+                                value={data.first_name}
+                                onChange={handleInputChange}
+                                autoComplete="given-name"
+                                placeholder="First name"
+                                disabled={isLoading}
+                                aria-invalid={!!fieldErrors.first_name?.length}
+                                aria-describedby={
+                                    fieldErrors.first_name?.length
+                                        ? "first-name-error"
+                                        : undefined
+                                }
+                                className={`w-full h-12 bg-hover rounded-lg
+                                    px-4 text-[15px] outline-none
+                                    placeholder:text-muted focus:ring-2
+                                    disabled:opacity-60
+                                    ${
+                                        fieldErrors.first_name?.length
+                                            ? "ring-1 ring-red-500 focus:ring-red-500"
+                                            : "focus:ring-brand"
+                                    }`}
+                            />
+
+                            <FieldErrors
+                                id="first-name-error"
+                                errors={fieldErrors.first_name}
+                            />
+                        </div>
+
+                        {/* Last Name */}
+                        <div>
+                            <label
+                                htmlFor="last_name"
+                                className="block text-sm font-medium mb-1.5"
+                            >
+                                Last Name
+                            </label>
+
+                            <input
+                                id="last_name"
+                                type="text"
+                                name="last_name"
+                                value={data.last_name}
+                                onChange={handleInputChange}
+                                autoComplete="family-name"
+                                placeholder="Last name"
+                                disabled={isLoading}
+                                aria-invalid={!!fieldErrors.last_name?.length}
+                                aria-describedby={
+                                    fieldErrors.last_name?.length
+                                        ? "last-name-error"
+                                        : undefined
+                                }
+                                className={`w-full h-12 bg-hover rounded-lg
+                                    px-4 text-[15px] outline-none
+                                    placeholder:text-muted focus:ring-2
+                                    disabled:opacity-60
+                                    ${
+                                        fieldErrors.last_name?.length
+                                            ? "ring-1 ring-red-500 focus:ring-red-500"
+                                            : "focus:ring-brand"
+                                    }`}
+                            />
+
+                            <FieldErrors
+                                id="last-name-error"
+                                errors={fieldErrors.last_name}
+                            />
+                        </div>
+                    </div>
 
                     {/* Email */}
                     <div>

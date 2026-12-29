@@ -47,6 +47,8 @@ class LoginUserSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "username",
+            "first_name",
+            "last_name",
             "email",
             "is_active_user",
         )
@@ -60,31 +62,32 @@ class LoginResponseSerializer(serializers.Serializer):
 
 class CustomRegisterSerializer(RegisterSerializer):
     username = None
-    
+    first_name = serializers.CharField(required=True, max_length=50, allow_blank=False)
+    last_name = serializers.CharField(required=True, max_length=50, allow_blank=False)
+
     def validate_email(self, email):
         if User.objects.filter(email=email).exists():
             raise serializers.ValidationError("A user with that email already exists.")
         return email
     
+    def get_cleaned_data(self):
+        data = super().get_cleaned_data()
+        data["first_name"] = self.validated_data["first_name"]
+        data["last_name"] = self.validated_data["last_name"]
+        return data
+    
     
 class CustomUserDetailsSerializer(UserDetailsSerializer):
     class Meta(UserDetailsSerializer.Meta):
         model = User
-        fields = ("id", "username", "email", "is_active_user", "profile_picture", "bio", "last_seen", "created_at", "updated_at")
-        read_only_fields = ("email", "username", "is_active_user", "last_seen", "created_at", "updated_at")
-        
-    def validate(self, attrs):
-        if "username" in attrs:
-            raise serializers.ValidationError({"username": "You cannot update the username."})
-        if "email" in attrs:
-            raise serializers.ValidationError({"email": "You cannot update the email."})
-        return super().validate(attrs)
+        fields = ("id", "username", "first_name", "last_name", "email", "is_active_user", "profile_picture", "bio", "last_seen", "created_at", "updated_at")
+        read_only_fields = ("email", "username", "first_name", "last_name", "is_active_user", "last_seen", "created_at", "updated_at")
 
 
 class UserMiniSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ("id", "username", "profile_picture")    
+        fields = ("id", "username", "first_name", "last_name", "profile_picture")    
 
 
 class FriendRequestSerializer(serializers.ModelSerializer):

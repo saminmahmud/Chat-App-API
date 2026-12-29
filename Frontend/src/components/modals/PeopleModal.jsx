@@ -4,32 +4,6 @@ import { useFriendRequestsQuery, useYouMayKnowQuery } from "../../redux/features
 import FriendRequests from "../FriendRequests";
 import PeopleYouMayKnow from "../PeopleYouMayKnow";
 
-const people = [
-	{
-		id: 1,
-		name: "Samin Mahmud",
-		request: "Confirmed",
-		grad: "bg-gradient-to-br from-zinc-300 via-zinc-600 to-zinc-900",
-	},
-	{
-		id: 2,
-		name: "Anika Tabassum",
-		request: "Confirmed",
-		grad: "bg-[radial-gradient(circle_at_50%_85%,#f5c26b,#6b3f1d_45%,#1a1108)]",
-	},
-	{
-		id: 3,
-		name: "Fahim Ahmed",
-		request: "Friend Request",
-		grad: "bg-gradient-to-br from-zinc-300 via-zinc-600 to-zinc-900",
-	},
-	{
-		id: 4,
-		name: "Rakib Hasan",
-		request: "Friend Request",
-		grad: "bg-gradient-to-br from-stone-300 via-red-700 to-stone-800",
-	},
-];
 
 export default function PeopleModal({ isOpen, onClose }) {
 	const [search, setSearch] = useState("");

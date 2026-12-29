@@ -8,15 +8,18 @@ import CreateGroupModal from "../components/modals/CreateGroupModal";
 import PeopleModal from "../components/modals/PeopleModal";
 import NotificationModal from "../components/modals/NotificationModal";
 import { useGetConversationsQuery } from "../redux/features/conversationFeatures";
+// import ProfileModal from "../components/modals/ProfileModal";
 
 
 export default function Chat() {
 
     const [selectedChatId, setSelectedChatId] = useState(null);
     const [searchTerm, setSearchTerm] = useState("");
+
     const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
     const [peopleModalOpen, setPeopleModalOpen] = useState(false);
     const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
+    // const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
     // Fetch conversations
     const {
@@ -61,6 +64,7 @@ export default function Chat() {
                     onCreateGroup={() => setIsGroupModalOpen(true)}
                     onShowPeople={() => setPeopleModalOpen(true)}
                     onShowNotifications={() => setIsNotificationModalOpen(true)}
+                    // onShowProfile={() => setIsProfileModalOpen(true)}
                 />
             </div>
 
@@ -105,6 +109,11 @@ export default function Chat() {
                 isOpen={isNotificationModalOpen}
                 onClose={() => setIsNotificationModalOpen(false)}
             />
+
+            {/* <ProfileModal
+                isOpen={isProfileModalOpen}
+                onClose={() => setIsProfileModalOpen(false)}
+            /> */}
         </div>
     );
 }

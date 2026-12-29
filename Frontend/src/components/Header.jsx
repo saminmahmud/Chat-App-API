@@ -1,6 +1,7 @@
 import { Link } from "react-router";
+import SettingsDropdown from "./SettingsDropdown";
 
-export default function Header({ onCreateGroup, onShowPeople, onShowNotifications }) {
+export default function Header({ onCreateGroup, onShowPeople, onShowNotifications, onShowProfile }) {
 	return (
 		<header className="flex items-center justify-between gap-3 px-3 pt-3 pb-3 border-b border-white/10">
 			<Link to="/chat" className="w-9 h-9 rounded-full bg-brand grid place-items-center">
@@ -65,7 +66,7 @@ export default function Header({ onCreateGroup, onShowPeople, onShowNotification
 					</svg>
 					<span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full" />
 				</button>
-				<button
+				{/* <button
 					className="w-10 h-10 rounded-full bg-hover grid place-items-center hover:brightness-125"
 					aria-label="Settings"
 				>
@@ -79,7 +80,8 @@ export default function Header({ onCreateGroup, onShowPeople, onShowNotification
 						<circle cx="12" cy="12" r="3" />
 						<path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" />
 					</svg>
-				</button>
+				</button> */}
+				<SettingsDropdown  />
 			</div>
 		</header>
 	);
