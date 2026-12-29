@@ -1,24 +1,135 @@
-
-import { useEffect } from "react";
-
-
-const user = {
-    id: 1,
-    full_name: "Samin Mahmud",
-    username: "saminmahmud",
-    email: "samin@example.com",
-    bio: "Hey there! I am using Talk.",
-    profile_picture: null,
-};
+import toast from "react-hot-toast";
+import { useUpdateProfileMutation } from "../../redux/features/authFeatures";
+import { FetchError } from "../common/FetchError";
+import Loading from "../common/Loading";
+import { useEffect, useRef, useState } from "react";
 
 
-export default function ProfileModal({ isOpen, onClose }) {
+export default function ProfileModal({ user, userLoading, userError, userFetching, isOpen, onClose }) {
+    const [updateProfile, { isLoading: updateLoading }] = useUpdateProfileMutation();
+    const [bio, setBio] = useState(null);
+    const [profilePictureFile, setProfilePictureFile] = useState(null);
+    const [profilePicturePreview, setProfilePicturePreview] = useState(null);
+    const fileInputRef = useRef(null);
 
-    const handleClose = () => {
-		onClose();
-	};
+    // Profile picture preview
+    useEffect(() => {
+        if (!profilePictureFile) {
+            setProfilePicturePreview(null);
+            return;
+        }
 
+        const previewUrl = URL.createObjectURL(profilePictureFile);
+
+        setProfilePicturePreview(previewUrl);
+
+        return () => {
+            URL.revokeObjectURL(previewUrl);
+        };
+    }, [profilePictureFile]);
+    
     if (!isOpen) return null;
+    
+    if (userLoading || (userFetching && !user)) {
+        return <Loading />;
+    }
+    
+    if (userError || !user) {
+        return <FetchError />;
+    }
+
+    // Current values
+    const currentBio = bio ?? user.bio ?? "";
+
+    const currentProfilePicture =
+        profilePicturePreview ||
+        user.profile_picture ||
+        "/user.svg";
+
+
+    // Check whether anything has changed
+    const hasChanges =
+        currentBio !== (user.bio ?? "") ||
+        profilePictureFile !== null;
+
+    // Open file picker
+    const handleSelectPicture = () => {
+        fileInputRef.current?.click();
+    };
+
+
+    // Handle profile picture selection
+    const handlePictureChange = (e) => {
+        const file = e.target.files?.[0];
+
+        e.target.value = "";
+
+        if (!file) return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            toast.error("Please select a JPG, PNG or WEBP image.");
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error("Image size must be less than or equal to 5 MB.");
+            return;
+        }
+
+        setProfilePictureFile(file);
+    };
+
+    // Reset unsaved changes
+    const resetChanges = () => {
+        setBio(null);
+        setProfilePictureFile(null);
+        setProfilePicturePreview(null);
+    };
+
+    // Close modal
+    const handleClose = () => {
+        if (updateLoading) return;
+
+        resetChanges();
+        onClose();
+    };
+
+
+    // Update profile
+    const handleSaveChanges = async () => {
+        if (updateLoading || !hasChanges) return;
+
+        const formData = new FormData();
+
+        if (currentBio !== (user.bio ?? "")) {
+            formData.append("bio", currentBio);
+        }
+
+        if (profilePictureFile) {
+            formData.append("profile_picture", profilePictureFile);
+        }
+
+        try {
+            await updateProfile(formData).unwrap();
+
+            toast.success("Profile updated successfully!");
+
+            resetChanges();
+            onClose();
+
+        } catch (error) {
+            toast.error(
+                "Failed to update profile. Please try again."
+            );
+        }
+    };
+
 
     return (
         <div
@@ -28,7 +139,9 @@ export default function ProfileModal({ isOpen, onClose }) {
             aria-modal="true"
             aria-labelledby="profile-modal-title"
             onClick={(event) => {
-                if (event.target === event.currentTarget) onClose();
+                if (event.target === event.currentTarget) {
+                    handleClose();
+                }
             }}
         >
             <div className="w-full max-w-[460px] max-h-[90vh] flex flex-col bg-panel rounded-xl shadow-2xl border border-white/10">
@@ -46,6 +159,7 @@ export default function ProfileModal({ isOpen, onClose }) {
                     <button
                         type="button"
                         onClick={handleClose}
+                        disabled={updateLoading}
                         className="absolute right-3 w-9 h-9 rounded-full bg-hover grid place-items-center hover:brightness-125"
                         aria-label="Close"
                     >
@@ -69,14 +183,21 @@ export default function ProfileModal({ isOpen, onClose }) {
 
                         <div className="relative">
 
-                            <div className="w-28 h-28 rounded-full border-4 border-white/5 overflow-hidden bg-gradient-to-br from-zinc-300 via-zinc-600 to-zinc-900">
-                                {user.profile_picture && (
-                                    <img
-                                        src={user.profile_picture}
-                                        alt={user.full_name}
-                                        className="w-full h-full object-cover"
-                                    />
-                                )}
+                            <div className="w-28 h-28 rounded-full overflow-hidden bg-gradient-to-br from-zinc-300 via-zinc-600 to-zinc-900">
+                                <img
+                                    src={currentProfilePicture}
+                                    alt={`${user.first_name ?? ""} ${user.last_name ?? ""}`.trim()}
+                                    className="w-full h-full object-cover"
+                                />
+
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    onChange={handlePictureChange}
+                                    disabled={updateLoading}
+                                    hidden
+                                />
                             </div>
 
                             {/* Camera button */}
@@ -84,6 +205,8 @@ export default function ProfileModal({ isOpen, onClose }) {
                                 type="button"
                                 aria-label="Change profile picture"
                                 className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-brand border-4 border-panel grid place-items-center hover:brightness-125"
+                                onClick={handleSelectPicture}
+                                disabled={updateLoading}
                             >
                                 <svg
                                     className="w-4 h-4"
@@ -102,7 +225,7 @@ export default function ProfileModal({ isOpen, onClose }) {
 
                         {/* Profile name */}
                         <h3 className="text-xl font-bold mt-3">
-                            {user.full_name}
+                            {user.first_name} {user.last_name}
                         </h3>
 
                         <p className="text-[13px] text-muted mt-0.5">
@@ -110,6 +233,8 @@ export default function ProfileModal({ isOpen, onClose }) {
                         </p>
 
                         <button
+                        onClick={handleSelectPicture}
+                        disabled={updateLoading}
                             type="button"
                             className="mt-2 text-[13px] font-semibold text-brand hover:underline"
                         >
@@ -152,7 +277,8 @@ export default function ProfileModal({ isOpen, onClose }) {
                                 <input
                                     id="profile-full-name"
                                     type="text"
-                                    defaultValue={user.full_name}
+                                    value={`${user.first_name} ${user.last_name}`}
+                                    readOnly
                                     placeholder="Full name"
                                     autoComplete="off"
                                     className="w-full bg-transparent outline-none text-[15px] placeholder:text-muted"
@@ -187,9 +313,10 @@ export default function ProfileModal({ isOpen, onClose }) {
                                 <input
                                     id="profile-username"
                                     type="text"
-                                    defaultValue={user.username}
+                                    value={user.username}
                                     placeholder="Username"
                                     autoComplete="off"
+                                    readOnly
                                     className="w-full bg-transparent outline-none text-[15px] placeholder:text-muted"
                                 />
                             </div>
@@ -223,9 +350,10 @@ export default function ProfileModal({ isOpen, onClose }) {
                                 <input
                                     id="profile-email"
                                     type="email"
-                                    defaultValue={user.email}
+                                    value={user.email}
                                     placeholder="Email address"
                                     autoComplete="off"
+                                    readOnly
                                     className="w-full bg-transparent outline-none text-[15px] placeholder:text-muted"
                                 />
                             </div>
@@ -256,7 +384,9 @@ export default function ProfileModal({ isOpen, onClose }) {
 
                                 <textarea
                                     id="profile-bio"
-                                    defaultValue={user.bio}
+                                    value={currentBio}
+                                    onChange={(e) => setBio(e.target.value)}
+                                    disabled={updateLoading}
                                     maxLength={150}
                                     rows={3}
                                     placeholder="Write something about yourself..."
@@ -264,30 +394,53 @@ export default function ProfileModal({ isOpen, onClose }) {
                                 />
                             </div>
 
-                            <p className="text-[12px] text-muted">
-                                Write a short introduction about yourself.
-                            </p>
+                            <div className="flex items-center justify-between gap-2">
+                                <p className="text-[12px] text-muted">
+                                    Write a short introduction about yourself.
+                                </p>
+                                <span className="text-[12px] text-muted shrink-0">
+                                    {currentBio.length}/150
+                                </span>
+                            </div>
                         </div>
 
                     </div>
                 </div>
 
                 {/* Modal footer */}
-                <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-white/10 shrink-0">
+                <div className="flex items-center justify-end gap-2
+                    px-4 py-3 border-t border-white/10 shrink-0">
 
                     <button
                         type="button"
                         onClick={handleClose}
-                        className="h-10 px-5 rounded-lg bg-hover text-[15px] font-semibold hover:brightness-125"
+                        disabled={updateLoading}
+                        className="h-10 px-5 rounded-lg bg-hover
+                            text-[15px] font-semibold hover:brightness-125
+                            disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         Cancel
                     </button>
 
                     <button
                         type="button"
-                        className="h-10 px-5 rounded-lg bg-brand text-[15px] font-semibold hover:brightness-110"
+                        onClick={handleSaveChanges}
+                        disabled={updateLoading || !hasChanges}
+                        className="h-10 px-5 rounded-lg bg-brand
+                            text-[15px] font-semibold hover:brightness-110
+                            disabled:opacity-60 disabled:cursor-not-allowed
+                            flex items-center justify-center gap-2"
                     >
-                        Save changes
+                        {updateLoading && (
+                            <span
+                                aria-hidden="true"
+                                className="w-4 h-4 rounded-full
+                                    border-2 border-white/30
+                                    border-t-white animate-spin"
+                            />
+                        )}
+
+                        {updateLoading ? "Saving..." : "Save changes"}
                     </button>
                 </div>
 

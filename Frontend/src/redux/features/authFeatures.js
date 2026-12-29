@@ -33,7 +33,16 @@ export const authApi = baseApi.injectEndpoints({
                 error ? [] : ["GetMe"],
         }),
 
+        updateProfile: builder.mutation({
+            query: (body) => ({
+                url: "auth/user/",
+                method: "PATCH",
+                body,
+            }),
+            invalidatesTags: ["GetMe"],
+        }),
+
     })
 })
 
-export const { useGetMeQuery, useLoginMutation, useRegisterMutation, useLogoutMutation } = authApi;
+export const { useGetMeQuery, useLoginMutation, useRegisterMutation, useLogoutMutation, useUpdateProfileMutation } = authApi;

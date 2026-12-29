@@ -1,13 +1,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import ProfileModal from "./modals/ProfileModal";
-import { useLogoutMutation } from "../redux/features/authFeatures";
+import { useGetMeQuery, useLogoutMutation } from "../redux/features/authFeatures";
 import { toast } from 'react-hot-toast';
 
 
 export default function SettingsDropdown() {
-
     const [isOpen, setIsOpen] = useState(false);
+    const { data: user, isLoading: userLoading, isError: userError, isFetching: userFetching, } = useGetMeQuery(undefined, { skip: !isOpen });
     const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
     const [logout, {isLoading:logoutLoading}] = useLogoutMutation();
@@ -93,11 +93,15 @@ export default function SettingsDropdown() {
                             onClick={handleShowProfile}
                             className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-hover text-left"
                         >
-                            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-zinc-300 via-zinc-600 to-zinc-900 shrink-0" />
+                            <img
+                                src={user?.profile_picture || "/user.svg"}
+                                alt="Profile"
+                                className="w-12 h-12 rounded-full object-cover shrink-0"
+                            />
 
                             <div className="flex-1 min-w-0">
                                 <p className="text-[15px] font-semibold truncate">
-                                    Samin Mahmud
+                                    {user?.first_name} {user?.last_name}
                                 </p>
 
                                 <p className="text-[12px] text-muted">
@@ -281,6 +285,10 @@ export default function SettingsDropdown() {
 
             {/* Profile modal */}
             <ProfileModal
+                user={user}
+                userLoading={userLoading}
+                userFetching={userFetching}
+                userError={userError}
                 isOpen={isProfileModalOpen}
                 onClose={() => setIsProfileModalOpen(false)}
             />

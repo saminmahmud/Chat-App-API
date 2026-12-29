@@ -47,7 +47,7 @@ export default function ConversationList({
                                 className="w-[60px] h-[60px] rounded-full object-cover"
                             />
                         ) : (
-                            <ConversationImage name={chat.name} type={chat.type} />
+                            <ConversationImage type={chat.type} />
                         )}
                     </div>
 

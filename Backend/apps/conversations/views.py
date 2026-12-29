@@ -17,7 +17,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
     queryset = Conversation.objects.select_related('created_by', 'last_message', 'last_message__sender').prefetch_related('participants__user')
     permission_classes = [IsAuthenticated, IsEmailVerified]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
-    search_fields = ['name', 'participants__user__username']
+    search_fields = ['name', 'participants__user__username', 'participants__user__first_name', 'participants__user__last_name']
     
     def get_queryset(self):
         return super().get_queryset().filter(

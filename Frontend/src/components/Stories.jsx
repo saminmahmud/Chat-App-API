@@ -1,18 +1,26 @@
+import { useGetMeQuery } from "../redux/features/authFeatures";
 
 
 export default function Stories() {
+	const { data: user } = useGetMeQuery();
+
 	return (
 		<div className="flex gap-3 px-3 pt-4 pb-3 overflow-x-auto">
 			{/*  Your story */}
 			<div className="flex flex-col items-center w-[72px] shrink-0">
 				<div className="relative w-[60px] h-[60px]">
-					<div className="w-full h-full rounded-full bg-gradient-to-b from-slate-900 via-indigo-900 to-orange-400"></div>
+					<img
+                        src={user?.profile_picture || "/user.svg"}
+                        alt="Your story"
+                        className="w-full h-full rounded-full object-cover"
+                    />
 					<span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-brand border-2 border-panel grid place-items-center text-[13px] font-bold leading-none">
 						+
 					</span>
 				</div>
 				<span className="text-xs text-muted mt-1.5">Your story</span>
 			</div>
+			
 			{/*  Friend story */}
 			<div className="flex flex-col items-center w-[72px] shrink-0">
 				<div className="relative w-[68px] h-[68px] rounded-full ring-2 ring-brand p-[3px]">
