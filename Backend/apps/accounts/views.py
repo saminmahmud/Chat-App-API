@@ -2,7 +2,7 @@ from rest_framework.decorators import action
 from django.db import transaction
 from django.db.models import Q, Count
 from dj_rest_auth.views import LoginView
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework import viewsets, mixins
 from apps.notifications.services import NotificationService
 from apps.accounts.models import BlockUser, FriendRequest
@@ -235,6 +235,48 @@ class FriendRequestViewSet(
         )
 
         serializer = UserMiniSerializer(queryset, many=True)
+
+        return Response(serializer.data)
+    
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="search",
+                type=str,
+                required=False,
+                description="Search friends by username, first name or last name."
+            )
+        ],
+        responses=UserMiniSerializer(many=True)
+    )
+    @action(detail=False, methods=["get"],)
+    def my_friends(self, request):
+        user = request.user
+        search = request.query_params.get("search", "").strip()
+
+        queryset = User.objects.filter(
+            Q(
+                sender_friend_requests__receiver=user,
+                sender_friend_requests__status=FriendRequest.Status.ACCEPTED
+            ) |
+            Q(
+                receiver_friend_requests__sender=user,
+                receiver_friend_requests__status=FriendRequest.Status.ACCEPTED
+            )
+        ).distinct()
+
+        if search:
+            queryset = queryset.filter(
+                Q(username__icontains=search) |
+                Q(first_name__icontains=search) |
+                Q(last_name__icontains=search)
+            )
+
+        serializer = UserMiniSerializer(
+            queryset,
+            many=True,
+            context=self.get_serializer_context()
+        )
 
         return Response(serializer.data)
 

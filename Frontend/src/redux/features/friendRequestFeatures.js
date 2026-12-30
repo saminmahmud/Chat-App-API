@@ -8,6 +8,16 @@ export const friendRequestApi = baseApi.injectEndpoints({
             providesTags: ["FriendRequests"]
         }),
 
+        myFriends: builder.query({
+            query: (searchTerm = "") => ({
+                url: "friend-requests/my_friends/",
+                params: {
+                    search: searchTerm,
+                },
+            }),
+            providesTags: ["FriendRequests"],
+        }),
+
         youMayKnow: builder.query({
             query: () => "friend-requests/you_may_know/",
             providesTags: ["YouMayKnow"]
@@ -47,4 +57,4 @@ export const friendRequestApi = baseApi.injectEndpoints({
     })
 })
 
-export const { useFriendRequestsQuery, useYouMayKnowQuery, useSentFriendRequestsQuery, usePostFriendRequestMutation, useAcceptFriendRequestMutation, useCancelFriendRequestMutation } = friendRequestApi;
+export const { useFriendRequestsQuery, useMyFriendsQuery, useYouMayKnowQuery, useSentFriendRequestsQuery, usePostFriendRequestMutation, useAcceptFriendRequestMutation, useCancelFriendRequestMutation } = friendRequestApi;

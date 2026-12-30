@@ -1,12 +1,13 @@
 import { Navigate, Outlet } from "react-router";
 import { useAuth } from "../hooks/useAuth";
+import LoadingPage from "../components/common/LoadingPage";
 
 
 export default function PublicRoute() {
     const { isLoading, isFetching, isAuthenticated } = useAuth();
 
     if (isLoading || isFetching) {
-        return <h1>loading...</h1>;
+        return <LoadingPage />;;
     }
 
     return isAuthenticated

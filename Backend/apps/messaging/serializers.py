@@ -26,6 +26,8 @@ class MessageReactionCreateSerializer(serializers.ModelSerializer):
 
 class MessageReplySerializer(serializers.ModelSerializer):
     sender = UserMiniSerializer(read_only=True)
+    content = serializers.SerializerMethodField()
+    attachments = serializers.SerializerMethodField()
 
     class Meta:
         model = Message
@@ -34,7 +36,26 @@ class MessageReplySerializer(serializers.ModelSerializer):
             "sender",
             "content",
             "type",
+            "content",
+            "attachments",
+            "is_deleted"
         )
+        
+    def get_content(self, obj):
+        if obj.is_deleted:
+            return None
+
+        return obj.content
+
+    def get_attachments(self, obj):
+        if obj.is_deleted:
+            return []
+
+        return MessageAttachmentSerializer(
+            obj.attachments.all()[:1],
+            many=True,
+            context=self.context,
+        ).data
         
 
 class MessageMiniSerializer(serializers.ModelSerializer):
@@ -67,6 +88,37 @@ class MessageCreateSerializer(serializers.ModelSerializer):
         model = Message
         fields = ("id", "conversation", "type", "content", "reply_to", "files")
         
+    def validate(self, attrs):
+        conversation = attrs["conversation"]
+        reply_to = attrs.get("reply_to")
+        user = self.context["request"].user
+
+        # Check conversation membership
+        is_participant = conversation.participants.filter(
+            user=user,
+            left_at__isnull=True,
+        ).exists()
+
+        if not is_participant:
+            raise serializers.ValidationError({
+                "conversation": "You are not a participant of this conversation."
+            })
+
+        if reply_to:
+            # Reply must belong to the same conversation
+            if reply_to.conversation_id != conversation.id:
+                raise serializers.ValidationError({
+                    "reply_to": "You can only reply to messages in this conversation."
+                })
+
+            # Prevent replying to deleted messages
+            if reply_to.is_deleted:
+                raise serializers.ValidationError({
+                    "reply_to": "You cannot reply to a deleted message."
+                })
+
+        return attrs
+    
     def create(self, validated_data):
         files = validated_data.pop("files", [])
         message = Message.objects.create(**validated_data)

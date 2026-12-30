@@ -4,7 +4,12 @@ import { baseApi } from "../baseApi";
 export const conversationApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
         getConversations: builder.query({
-            query: (searchTerm) => `conversations/?search=${searchTerm}`,
+            query: (searchTerm="") => ({
+                url: "conversations/",
+                params: {
+                    search: searchTerm,
+                },
+            }),
             providesTags: ["Conversations"]
         }),
 
