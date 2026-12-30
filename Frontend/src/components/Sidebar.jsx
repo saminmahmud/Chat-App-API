@@ -13,7 +13,6 @@ export default function Sidebar({
     onCreateGroup,
     onShowPeople,
     onShowNotifications,
-    // onShowProfile
 }) {
     return (
         <aside className="w-[442px] max-md:w-full shrink-0 bg-panel border-r border-white/10 flex flex-col">
@@ -22,7 +21,6 @@ export default function Sidebar({
                 onCreateGroup={onCreateGroup}
                 onShowPeople={onShowPeople}
                 onShowNotifications={onShowNotifications}
-                // onShowProfile={onShowProfile}
             />
 
             <SearchBar

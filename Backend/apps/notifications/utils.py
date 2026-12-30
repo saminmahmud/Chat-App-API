@@ -7,7 +7,7 @@ def get_notification_description(notification_type, sender=None, views=0):
         
         "story_upload": f"{name} shared a new story.",
         "story_react": f"{name} reacted to your story.",
-        "story_expired": f"Your last story got {views} views before it expired. You can create a new story.",
+        "story_expired": f"Your story has expired({views} views).",
     }
 
     return descriptions.get(notification_type, "")

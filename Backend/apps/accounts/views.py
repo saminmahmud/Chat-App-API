@@ -1,6 +1,6 @@
 from rest_framework.decorators import action
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Count
 from dj_rest_auth.views import LoginView
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets, mixins
@@ -44,6 +44,9 @@ class FriendRequestViewSet(
         queryset = FriendRequest.objects.select_related(
             "sender", "receiver"
         )
+        
+        if self.action in ["accept", "cancel"]:
+            queryset = queryset.select_for_update()
 
         if self.action == "sent":
             return queryset.filter(sender=user, status=FriendRequest.Status.PENDING)
@@ -87,6 +90,7 @@ class FriendRequestViewSet(
         return Response(serializer.data)
         
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def accept(self, request, pk=None):
         friend_request = self.get_object()
         
@@ -113,20 +117,38 @@ class FriendRequestViewSet(
         friend_request.status = FriendRequest.Status.ACCEPTED
         friend_request.save(update_fields=["status", "updated_at"])
         
-        conversation = Conversation.objects.create(
-            type=Conversation.Type.PRIVATE
+        conversation = (
+            Conversation.objects.filter(
+                type=Conversation.Type.PRIVATE
+            )
+            .annotate(
+                participant_count=Count("participants", distinct=True)
+            )
+            .filter(
+                participant_count=2,
+                participants__user_id=friend_request.sender_id
+            )
+            .filter(
+                participants__user_id=friend_request.receiver_id
+            )
+            .first()
         )
         
-        Participant.objects.bulk_create([
-            Participant(
-                user=friend_request.sender,
-                conversation=conversation
-            ),
-            Participant(
-                user=friend_request.receiver,
-                conversation=conversation
+        if conversation is None:
+            conversation = Conversation.objects.create(
+                type=Conversation.Type.PRIVATE
             )
-        ])
+            
+            Participant.objects.bulk_create([
+                Participant(
+                    user=friend_request.sender,
+                    conversation=conversation
+                ),
+                Participant(
+                    user=friend_request.receiver,
+                    conversation=conversation
+                )
+            ])
             
         friend_request_data = FriendRequestSerializer(
             friend_request,
@@ -141,7 +163,7 @@ class FriendRequestViewSet(
             ],
         }
         
-        NotificationService.remove_friend_request_notification(friend_request)
+        NotificationService.mark_friend_request_as_read(friend_request)
         NotificationService.friend_request_accepted(friend_request)
         
         return Response({
@@ -153,6 +175,7 @@ class FriendRequestViewSet(
         )
         
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def cancel(self, request, pk=None):
         print("Logged-in user:", request.user.id)
         print("Requested ID:", pk)

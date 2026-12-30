@@ -37,8 +37,8 @@ class NotificationService:
     def friend_request_accepted(cls, friend_request):
         
         return cls.create(
-            user=friend_request.receiver,
-            sender=friend_request.sender,
+            user=friend_request.sender,
+            sender=friend_request.receiver,
             notification_type=Notification.Type.FRIEND_REQUEST_ACCEPTED
         )
         
@@ -47,6 +47,7 @@ class NotificationService:
     def remove_friend_request_notification(cls, friend_request):
         notifications = Notification.objects.filter(
             user_id=friend_request.receiver_id,
+            sender_id=friend_request.sender_id,
             notification_type=Notification.Type.FRIEND_REQUEST
         )
         
@@ -113,3 +114,16 @@ class NotificationService:
             )
 
         return updated_count
+    
+    
+    @classmethod
+    @transaction.atomic
+    def mark_friend_request_as_read(cls, friend_request):
+        notification = Notification.objects.filter(
+            user_id=friend_request.receiver_id,
+            sender_id=friend_request.sender_id,
+            notification_type=Notification.Type.FRIEND_REQUEST
+        ).first()
+
+        if notification:
+            return cls.mark_as_read(notification)
