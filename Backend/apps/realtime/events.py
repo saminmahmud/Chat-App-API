@@ -1,6 +1,5 @@
 from enum import StrEnum
 
-
 class Event(StrEnum):
     # Friend Request Events
     FRIEND_REQUEST_CREATED = "friend_request.created"
@@ -15,4 +14,10 @@ class Event(StrEnum):
     NOTIFICATION_UPDATED = "notification.updated"
     NOTIFICATION_DELETED = "notification.deleted"
     NOTIFICATION_ALL_READ = "notification.all_read"
+    
+    # Message Events
+    MESSAGE_CREATED = "message_created"
+    MESSAGE_UPDATED = "message_updated"
+    MESSAGE_DELETED = "message_deleted"
+    MESSAGE_REACTION_UPDATED = "message_reaction_updated"
     

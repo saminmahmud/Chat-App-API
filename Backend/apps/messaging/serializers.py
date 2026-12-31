@@ -20,10 +20,34 @@ class MessageReactionSerializer(serializers.ModelSerializer):
         fields = ("id", "emoji", "user", "updated_at")
         
 
-class MessageReactionCreateSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = MessageReaction
-        fields = ("id", "message", "emoji")
+class MessageReactionCreateSerializer(serializers.Serializer):
+    message = serializers.PrimaryKeyRelatedField(
+        queryset=Message.objects.all(),
+    )
+
+    emoji = serializers.ChoiceField(
+        choices=MessageReaction.Emoji.choices,
+    )
+
+    def validate_message(self, message):
+        user = self.context["request"].user
+
+        is_participant = message.conversation.participants.filter(
+            user=user,
+            left_at__isnull=True,
+        ).exists()
+
+        if not is_participant:
+            raise serializers.ValidationError(
+                "You are not a participant of this conversation."
+            )
+
+        if message.is_deleted:
+            raise serializers.ValidationError(
+                "You cannot react to a deleted message."
+            )
+
+        return message
         
 
 class MessageReplySerializer(serializers.ModelSerializer):
@@ -36,7 +60,6 @@ class MessageReplySerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "sender",
-            "content",
             "type",
             "content",
             "attachments",
@@ -85,6 +108,17 @@ class MessageSerializer(serializers.ModelSerializer):
         model = Message
         fields = ("id", "conversation", "sender", "type", "content", "reply_to", "attachments", "reactions", "is_edited", "is_deleted", "created_at", "updated_at")
         
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+
+        if instance.is_deleted:
+            data["content"] = None
+            data["attachments"] = []
+            data["reactions"] = []
+            data["reply_to"] = None
+
+        return data
+
 
 class MessageCreateSerializer(serializers.ModelSerializer):
     files = serializers.ListField(
@@ -125,6 +159,27 @@ class MessageCreateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({
                     "reply_to": "You cannot reply to a deleted message."
                 })
+                
+        content = attrs.get("content", "").strip()
+        files = attrs.get("files", [])
+        message_type = attrs.get("type", Message.MessageType.TEXT)
+
+        if not content and not files:
+            raise serializers.ValidationError(
+                "Message content or attachment is required."
+            )
+
+        if message_type == Message.MessageType.TEXT and files:
+            raise serializers.ValidationError({
+                "files": "Text messages cannot contain attachments."
+            })
+
+        if message_type != Message.MessageType.TEXT and not files:
+            raise serializers.ValidationError({
+                "files": "Attachments are required."
+            })
+
+        attrs["content"] = content
 
         return attrs
     
@@ -154,6 +209,11 @@ class MessageCreateSerializer(serializers.ModelSerializer):
     
 
 class MessageUpdateSerializer(serializers.ModelSerializer):
+    content = serializers.CharField(
+        allow_blank=False,
+        trim_whitespace=True,
+    )
+    
     class Meta:
         model = Message
         fields = ("content",)

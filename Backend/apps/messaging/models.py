@@ -15,7 +15,7 @@ class Message(models.Model):
     conversation = models.ForeignKey(Conversation, related_name='messages', on_delete=models.CASCADE)
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='sent_messages', on_delete=models.CASCADE)
     type = models.CharField(max_length=10, choices=MessageType.choices, default=MessageType.TEXT)
-    content = models.TextField()
+    content = models.TextField(blank=True, default="")
     reply_to = models.ForeignKey('self', related_name='replies', on_delete=models.SET_NULL, null=True, blank=True)
     is_edited = models.BooleanField(default=False)
     is_deleted = models.BooleanField(default=False)
@@ -58,7 +58,7 @@ class MessageAttachment(models.Model):
     def save(self, *args, **kwargs):
         if self.file and self.file.name.lower().endswith(('.png', '.jpg', '.jpeg', '.gif')):
             img = Image.open(self.file)
-            img.thumbnail((300, 300), Image.ANTIALIAS)
+            img.thumbnail((300, 300), Image.Resampling.LANCZOS)
             
             thumb_io = BytesIO()
             img_format = img.format if img.format else "JPEG"
@@ -89,11 +89,9 @@ class MessageReaction(models.Model):
         return f"{self.user.username} reacted with {self.emoji} to Message {self.message.id}"
     
     class Meta:
-        unique_together = ('message', 'user', 'emoji')
-        indexes = [
-            models.Index(fields=['message']),
-            models.Index(fields=['user']),
-            models.Index(fields=['emoji']),
-            models.Index(fields=['created_at']),
-            models.Index(fields=['updated_at']),
+        constraints = [
+            models.UniqueConstraint(
+                fields=["message", "user"],
+                name="unique_user_message_reaction",
+            )
         ]

@@ -33,7 +33,7 @@ export const conversationApi = baseApi.injectEndpoints({
 
         markConversationRead: builder.mutation({
             query: ({ conversationId, messageId }) => ({
-                url: `conversations/${conversationId}/mark-read/`,
+                url: `conversations/${conversationId}/mark_read/`,
                 method: "POST",
                 body: {
                     message_id: messageId,

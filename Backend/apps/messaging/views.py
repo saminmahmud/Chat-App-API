@@ -1,11 +1,13 @@
+from django.db import transaction
 from django.shortcuts import render
 from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.response import Response
 from .serializers import MessageSerializer, MessageCreateSerializer, MessageReactionSerializer, MessageReactionCreateSerializer, MessageUpdateSerializer 
 from .models import Message, MessageReaction
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from apps.accounts.permissions import IsEmailVerified
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 
 class MessageViewSet(viewsets.ModelViewSet):
@@ -36,6 +38,11 @@ class MessageViewSet(viewsets.ModelViewSet):
             raise PermissionDenied(
                 "You can only edit your own messages."
             )
+            
+        if serializer.instance.is_deleted:
+            raise ValidationError(
+                "You cannot edit a deleted message."
+            )
 
         serializer.save(is_edited=True)
         
@@ -49,15 +56,65 @@ class MessageViewSet(viewsets.ModelViewSet):
         instance.save(update_fields=["is_deleted", "updated_at"])
     
     
-class MessageReactionViewSet(viewsets.ModelViewSet):
-    queryset = MessageReaction.objects.select_related('message', 'user')
-    permission_classes = [IsAuthenticated, IsEmailVerified]
-    
-    def get_serializer_class(self):
-        if self.action == 'create':
-            return MessageReactionCreateSerializer
-        
-        return MessageReactionSerializer
-    
-    def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+class MessageReactionViewSet(viewsets.GenericViewSet):
+    queryset = MessageReaction.objects.select_related("message", "user")
+    permission_classes = [IsAuthenticated, IsEmailVerified,]
+    serializer_class = MessageReactionCreateSerializer
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        message = Message.objects.select_for_update().get(
+            pk=serializer.validated_data["message"].pk
+        )
+
+        emoji = serializer.validated_data["emoji"]
+        user = request.user
+
+        if message.is_deleted:
+            raise ValidationError({
+                "message": "You cannot react to a deleted message."
+            })
+
+        reaction = MessageReaction.objects.filter(
+            message=message,
+            user=user,
+        ).first()
+
+        # Create reaction
+        if reaction is None:
+            reaction = MessageReaction.objects.create(
+                message=message,
+                user=user,
+                emoji=emoji,
+            )
+            action = "created"
+
+        # Remove reaction
+        elif reaction.emoji == emoji:
+            reaction.delete()
+            reaction = None
+            action = "removed"
+
+        # Update reaction
+        else:
+            reaction.emoji = emoji
+            reaction.save(
+                update_fields=["emoji", "updated_at"]
+            )
+            action = "updated"
+
+        return Response({
+            "action": action,
+            "message_id": message.id,
+            "reaction": MessageReactionSerializer(
+                reaction,
+                context=self.get_serializer_context(),
+            ).data if reaction else None,
+        }, status=(
+            status.HTTP_201_CREATED
+            if action == "created"
+            else status.HTTP_200_OK
+        ))

@@ -1,89 +1,300 @@
-export default function MessageInput() {
-	return (
-		<div className="flex items-center gap-3 px-4 py-3 shrink-0 text-brand">
-			<button aria-label="More">
-				<svg
-					className="w-7 h-7"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="1.8"
-					viewBox="0 0 24 24"
-				>
-					<circle cx="12" cy="12" r="9.5" />
-					<path d="M12 7.5v9M7.5 12h9" />
-				</svg>
-			</button>
-			<button aria-label="Photo">
-				<svg
-					className="w-7 h-7"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="1.8"
-					viewBox="0 0 24 24"
-				>
-					<rect x="3" y="3" width="18" height="18" rx="3" />
-					<circle cx="9" cy="9" r="1.8" />
-					<path d="M21 16l-5-5-8 9" />
-				</svg>
-			</button>
-			<button aria-label="Sticker">
-				<svg
-					className="w-7 h-7"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="1.8"
-					viewBox="0 0 24 24"
-				>
-					<path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1121 12z" />
-				</svg>
-			</button>
+import { useRef, useState } from "react";
+import {
+    CirclePlus,
+    Image as ImageIcon,
+    Smile,
+    Sticker,
+    ThumbsUp,
+    Send,
+    X,
+    FileText,
+} from "lucide-react";
+import MessageReply from "./MessageReply";
 
-			<form
-				id="composer"
-				className="flex-1 flex items-center bg-hover rounded-full px-4 h-11"
-			>
-				<input
-					id="msg-input"
-					type="text"
-					autoComplete="off"
-					placeholder="Aa"
-					className="flex-1 bg-transparent outline-none text-[15px] text-white placeholder:text-muted"
-				/>
-				<button type="button" aria-label="Emoji">
-					<svg
-						className="w-6 h-6"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="1.8"
-						viewBox="0 0 24 24"
-					>
-						<circle cx="12" cy="12" r="9" />
-						<path
-							d="M8.5 14.5a4.5 4.5 0 007 0M9 9.5v.01M15 9.5v.01"
-							strokeLinecap="round"
-						/>
-					</svg>
-				</button>
-			</form>
 
-			{/*  Like button  */}
-			<button id="like-btn" aria-label="Like">
-				<svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
-					<path d="M2 10.5h4V21H2zM8 10.5l4-7.5c1.3 0 2.5 1 2.2 2.6L13.5 9H20a2 2 0 012 2.3l-1.3 8A2 2 0 0118.7 21H8z" />
-				</svg>
-			</button>
-			<button id="send-btn" aria-label="Send" className="hidden">
-				<svg
-					className="w-8 h-8"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="1.8"
-					strokeLinejoin="round"
-					viewBox="0 0 24 24"
-				>
-					<path d="M21.5 2.5L2.5 10l7.5 3 3 7.5zM10 13l11.5-10.5" />
-				</svg>
-			</button>
-		</div>
-	);
+export default function MessageInput({
+    replyTo,
+    onCancelReply,
+    onSend,
+    isSending,
+}) {
+    const [content, setContent] = useState("");
+    const [files, setFiles] = useState([]);
+    const [showEmoji, setShowEmoji] = useState(false);
+
+    const fileInputRef = useRef(null);
+    const imageInputRef = useRef(null);
+    const messageInputRef = useRef(null);
+
+    const emojis = [
+        "😀", "😂", "❤️", "😍", "👍",
+        "😢", "😡", "🔥", "🎉", "😊",
+        "🙏", "😎", "🥰", "🤔", "🤣",
+    ];
+
+    const canSend = !!content.trim() || files.length > 0;
+
+    const handleFiles = (event) => {
+        const selectedFiles = Array.from(
+            event.target.files || []
+        );
+
+        setFiles((prev) => [...prev, ...selectedFiles]);
+
+        event.target.value = "";
+    };
+
+    const removeFile = (index) => {
+        setFiles((prev) =>
+            prev.filter((_, i) => i !== index)
+        );
+    };
+
+    const getMessageType = () => {
+        if (!files.length) return "text";
+
+        if (
+            files.every((file) =>
+                file.type.startsWith("image/")
+            )
+        ) {
+            return "image";
+        }
+
+        if (
+            files.every((file) =>
+                file.type.startsWith("video/")
+            )
+        ) {
+            return "video";
+        }
+
+        return "file";
+    };
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+
+        if (!canSend || isSending) return;
+
+        try {
+            await onSend({
+                content: content.trim(),
+                type: getMessageType(),
+                files,
+            });
+
+            setContent("");
+            setFiles([]);
+            setShowEmoji(false);
+
+            messageInputRef.current?.focus();
+        } catch {
+            // Keep message and files if sending fails
+        }
+    };
+
+    const handleLike = async () => {
+        if (isSending) return;
+
+        try {
+            await onSend({
+                content: "👍",
+                type: "text",
+                files: [],
+            });
+        } catch {
+            // Error handled by MessageList
+        }
+    };
+
+    const handleEmoji = (emoji) => {
+        setContent((prev) => prev + emoji);
+        setShowEmoji(false);
+        messageInputRef.current?.focus();
+    };
+
+    return (
+        <div className="relative shrink-0">
+
+            {/* Reply preview */}
+            {replyTo && (
+                <div className="px-4 pt-3">
+                    <p className="text-xs text-muted mb-1">
+                        Replying to
+                    </p>
+
+                    <MessageReply
+                        message={replyTo}
+                        onCancel={
+                            isSending ? undefined : onCancelReply
+                        }
+                    />
+                </div>
+            )}
+
+            {/* Selected files */}
+            {files.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto px-4 pt-3 scroll-thin">
+                    {files.map((file, index) => (
+                        <div
+                            key={`${file.name}-${index}`}
+                            className="relative flex items-center gap-2 bg-hover rounded-lg p-3 min-w-[120px] max-w-[200px] shrink-0"
+                        >
+                            <FileText
+                                size={24}
+                                className="shrink-0 text-brand"
+                            />
+
+                            <div className="min-w-0">
+                                <p className="text-xs truncate">
+                                    {file.name}
+                                </p>
+
+                                <p className="text-[11px] text-muted">
+                                    {(file.size / 1024).toFixed(1)} KB
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => removeFile(index)}
+                                disabled={isSending}
+                                aria-label="Remove file"
+                                className="shrink-0 text-muted hover:text-white"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {/* Emoji picker */}
+            {showEmoji && (
+                <div className="absolute bottom-full right-4 mb-2 p-3 bg-panel rounded-xl border border-white/10 shadow-xl z-30">
+                    <div className="grid grid-cols-5 gap-2">
+                        {emojis.map((emoji) => (
+                            <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => handleEmoji(emoji)}
+                                className="text-2xl p-1 rounded hover:bg-hover"
+                            >
+                                {emoji}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Hidden file inputs */}
+            <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                hidden
+                disabled={isSending}
+                onChange={handleFiles}
+            />
+
+            <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/*,video/*"
+                multiple
+                hidden
+                disabled={isSending}
+                onChange={handleFiles}
+            />
+
+            {/* Message composer */}
+            <form
+                onSubmit={handleSubmit}
+                className="flex items-center gap-3 px-4 py-3 text-brand"
+            >
+                <button
+                    type="button"
+                    aria-label="Attach file"
+                    disabled={isSending}
+                    onClick={() =>
+                        fileInputRef.current?.click()
+                    }
+                >
+                    <CirclePlus size={27} />
+                </button>
+
+                <button
+                    type="button"
+                    aria-label="Photo or video"
+                    disabled={isSending}
+                    onClick={() =>
+                        imageInputRef.current?.click()
+                    }
+                >
+                    <ImageIcon size={27} />
+                </button>
+
+                <button
+                    type="button"
+                    aria-label="Stickers unavailable"
+                    disabled
+                    title="Stickers coming soon"
+                    className="hidden sm:block opacity-50"
+                >
+                    <Sticker size={27} />
+                </button>
+
+                <div className="flex-1 min-w-0 flex items-center gap-2 bg-hover rounded-full px-4 h-11">
+                    <input
+                        ref={messageInputRef}
+                        type="text"
+                        autoComplete="off"
+                        placeholder="Aa"
+                        value={content}
+                        disabled={isSending}
+                        onChange={(event) =>
+                            setContent(event.target.value)
+                        }
+                        className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-white placeholder:text-muted"
+                    />
+
+                    <button
+                        type="button"
+                        aria-label="Emoji"
+                        disabled={isSending}
+                        onClick={() =>
+                            setShowEmoji((prev) => !prev)
+                        }
+                    >
+                        <Smile size={24} />
+                    </button>
+                </div>
+
+                {isSending ? (
+                    <div className="w-7 h-7 rounded-full border-2 border-brand/30 border-t-brand animate-spin shrink-0" />
+                ) : canSend ? (
+                    <button
+                        type="submit"
+                        aria-label="Send"
+                        className="shrink-0"
+                    >
+                        <Send size={28} />
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        aria-label="Send like"
+                        onClick={handleLike}
+                        className="shrink-0"
+                    >
+                        <ThumbsUp
+                            size={28}
+                            fill="currentColor"
+                        />
+                    </button>
+                )}
+            </form>
+        </div>
+    );
 }
