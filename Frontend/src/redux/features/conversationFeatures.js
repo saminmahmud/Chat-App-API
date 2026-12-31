@@ -31,8 +31,19 @@ export const conversationApi = baseApi.injectEndpoints({
             invalidatesTags: ["Conversations"]
         }),
 
+        markConversationRead: builder.mutation({
+            query: ({ conversationId, messageId }) => ({
+                url: `conversations/${conversationId}/mark-read/`,
+                method: "POST",
+                body: {
+                    message_id: messageId,
+                },
+            }),
+            invalidatesTags: ["Conversations"],
+        }),
+
         
     })
 })
 
-export const { useGetConversationsQuery, usePostConversationMutation, useUpdateConversationMutation } = conversationApi;
+export const { useGetConversationsQuery, usePostConversationMutation, useUpdateConversationMutation, useMarkConversationReadMutation } = conversationApi;

@@ -1,4 +1,6 @@
+from django.db import transaction
 from rest_framework import serializers
+from apps.conversations.models import Conversation
 from apps.messaging.models import Message, MessageAttachment, MessageReaction
 from apps.accounts.serializers import UserMiniSerializer
 from apps.realtime.events import Event
@@ -60,11 +62,18 @@ class MessageReplySerializer(serializers.ModelSerializer):
 
 class MessageMiniSerializer(serializers.ModelSerializer):
     sender = UserMiniSerializer(read_only=True)
+    content = serializers.SerializerMethodField()
 
     class Meta:
         model = Message
         fields = ("id", "sender", "type", "content", "created_at")
 
+    def get_content(self, obj):
+        if obj.is_deleted:
+            return None
+
+        return obj.content
+    
 
 class MessageSerializer(serializers.ModelSerializer):
     attachments = MessageAttachmentSerializer(many=True, read_only=True)
@@ -119,8 +128,13 @@ class MessageCreateSerializer(serializers.ModelSerializer):
 
         return attrs
     
+    @transaction.atomic
     def create(self, validated_data):
         files = validated_data.pop("files", [])
+        conversation = Conversation.objects.select_for_update().get(
+            pk=validated_data["conversation"].pk
+        )
+        validated_data["conversation"] = conversation
         message = Message.objects.create(**validated_data)
         
         if files:
@@ -130,8 +144,8 @@ class MessageCreateSerializer(serializers.ModelSerializer):
                     file=file,
                 )
 
-        message.conversation.last_message = message
-        message.conversation.save(update_fields=["last_message", "updated_at"])
+        conversation.last_message = message
+        conversation.save(update_fields=["last_message", "updated_at"])
         
         from apps.realtime.services import RealtimeService
         RealtimeService.broadcast_conversation(message.conversation, Event.MESSAGE_CREATED)

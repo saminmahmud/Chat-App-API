@@ -3,7 +3,6 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import filters, status
-from django.shortcuts import render
 from rest_framework import viewsets
 from .serializers import ConversationListSerializer, ConversationDetailSerializer, ConversationCreateSerializer, ParticipantSerializer, ParticipantCreateSerializer, ParticipantUpdateSerializer, ConversationUpdateSerializer
 from .models import Conversation, Participant
@@ -11,10 +10,12 @@ from rest_framework.permissions import IsAuthenticated
 from apps.accounts.permissions import IsEmailVerified
 from apps.realtime.services import RealtimeService
 from apps.realtime.events import Event
+from apps.messaging.models import Message
+from rest_framework.exceptions import ValidationError
 
 
 class ConversationViewSet(viewsets.ModelViewSet):
-    queryset = Conversation.objects.select_related('created_by', 'last_message', 'last_message__sender').prefetch_related('participants__user')
+    queryset = Conversation.objects.select_related('created_by', 'last_message', 'last_message__sender').prefetch_related('participants__user', 'participants__last_read_message')
     permission_classes = [IsAuthenticated, IsEmailVerified]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     search_fields = ['name', 'participants__user__username', 'participants__user__first_name', 'participants__user__last_name']
@@ -39,6 +40,48 @@ class ConversationViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         conversation = serializer.save()
         transaction.on_commit(lambda: RealtimeService.broadcast_conversation(conversation, Event.CONVERSATION_CREATED))
+        
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def mark_read(self, request, pk=None):
+        conversation = self.get_object()
+
+        participant = Participant.objects.select_for_update().get(
+            conversation=conversation,
+            user=request.user,
+            left_at__isnull=True,
+        )
+
+        message_id = request.data.get("message_id")
+
+        if not message_id:
+            raise ValidationError({
+                "message_id": "Message ID is required."
+            })
+
+        try:
+            message = conversation.messages.get(pk=message_id)
+        except (Message.DoesNotExist, ValueError, TypeError):
+            raise ValidationError({
+                "message_id": "Invalid message."
+            })
+
+        last_read = participant.last_read_message
+
+        if last_read is None or (
+            message.created_at, message.id
+        ) > (
+            last_read.created_at, last_read.id
+        ):
+            participant.last_read_message = message
+            participant.save(
+                update_fields=["last_read_message"]
+            )
+
+        return Response({
+            "conversation": conversation.id,
+            "last_read_message": participant.last_read_message_id,
+        })
         
     
 class ParticipantViewSet(viewsets.ModelViewSet):

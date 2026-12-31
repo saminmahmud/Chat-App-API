@@ -80,19 +80,36 @@ class ConversationListSerializer(serializers.ModelSerializer):
         if not user:
             return 0
 
-        participant = obj.participants.filter(user=user).first()
+        participant = next(
+            (
+                participant
+                for participant in obj.participants.all()
+                if participant.user_id == user.id
+                and participant.left_at is None
+            ),
+            None,
+        )
 
         if not participant:
             return 0
 
+        messages = obj.messages.filter(
+            is_deleted=False,
+            created_at__gte=participant.joined_at,
+        ).exclude(sender=user)
+
         last_read_message = participant.last_read_message
 
         if last_read_message:
-            return obj.messages.filter(
-                created_at__gt=last_read_message.created_at
-            ).count()
+            messages = messages.filter(
+                Q(created_at__gt=last_read_message.created_at) |
+                Q(
+                    created_at=last_read_message.created_at,
+                    id__gt=last_read_message.id,
+                )
+            )
 
-        return obj.messages.count()
+        return messages.count()
 
 
 class ParticipantSerializer(serializers.ModelSerializer):
