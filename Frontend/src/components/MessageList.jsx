@@ -14,6 +14,12 @@ import {
     useMarkConversationReadMutation,
 } from "../redux/features/conversationFeatures";
 
+const isSameMinute = (first, second) => {
+    return (
+        Math.floor(new Date(first).getTime() / 60000) ===
+        Math.floor(new Date(second).getTime() / 60000)
+    );
+};
 
 export default function MessageList({ chat, currentUserId }) {
     const [replyTo, setReplyTo] = useState(null);
@@ -299,21 +305,32 @@ export default function MessageList({ chat, currentUserId }) {
                         </div>
 
                     ) : (
-                        messages.map((message) => (
-                            <MessageBubble
-                                key={message.id}
-                                message={message}
-                                isOwn={
-                                    message.sender?.id === currentUserId
-                                }
-                                isGroup={chat.type === "group"}
-                                currentUserId={currentUserId}
-                                onReply={setReplyTo}
-                                onEdit={handleEdit}
-                                onDelete={handleDelete}
-                                onReact={handleReact}
-                            />
-                        ))
+                        messages.map((message, index) => {
+                            const nextMessage = messages[index + 1];
+                            const showTime =
+                                !nextMessage ||
+                                message.sender?.id !== nextMessage.sender?.id ||
+                                !isSameMinute(
+                                    message.created_at,
+                                    nextMessage.created_at
+                                );
+                            return(
+                                <MessageBubble
+                                    key={message.id}
+                                    message={message}
+                                    isOwn={
+                                        message.sender?.id === currentUserId
+                                    }
+                                    isGroup={chat.type === "group"}
+                                    currentUserId={currentUserId}
+                                    showTime={showTime}
+                                    onReply={setReplyTo}
+                                    onEdit={handleEdit}
+                                    onDelete={handleDelete}
+                                    onReact={handleReact}
+                                />
+                        )}
+                        )
                     )}
                 </div>
             </section>

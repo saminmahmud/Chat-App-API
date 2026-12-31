@@ -20,6 +20,7 @@ export default function MessageBubble({
     isOwn,
     isGroup,
     currentUserId,
+    showTime,
     onReply,
     onEdit,
     onDelete,
@@ -48,7 +49,10 @@ export default function MessageBubble({
 
     const messageTime = new Date(
         message.created_at
-    ).toLocaleTimeString([], {
+    ).toLocaleString([], {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
     });
@@ -228,13 +232,16 @@ export default function MessageBubble({
                 )}
 
                 {/* Message time */}
-                <div className="flex items-center gap-1 px-2 mt-1 text-[11px] text-muted">
-                    {message.is_edited && !message.is_deleted && (
-                        <span>Edited ·</span>
-                    )}
-
-                    <span>{messageTime}</span>
-                </div>
+                {(showTime || (message.is_edited && !message.is_deleted)) && (
+                    <div className="flex items-center gap-1 px-2 mt-1 text-[11px] text-muted">
+                        {message.is_edited && !message.is_deleted && (
+                            <span>Edited{showTime ? " ·" : ""}</span>
+                        )}
+                        {showTime && (
+                            <span>{messageTime}</span>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Message actions */}

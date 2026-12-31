@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { useGetNotificationsQuery, useGetUnreadNotificationsQuery } from "../../redux/features/notificationFeatures";
+import { useGetNotificationsQuery, useGetUnreadNotificationsQuery, useMarkAllReadMutation } from "../../redux/features/notificationFeatures";
 import Loading from "../common/Loading";
 import { FetchError } from "../common/FetchError";
+import toast from "react-hot-toast";
 
 
 export default function NotificationModal({ isOpen, onClose }) {
     const { data: notifications = [], isLoading: isLoadingNotifications, isFetching: isFetchingNotifications, isError: isErrorNotifications } = useGetNotificationsQuery();
     const {data:unreadCount = { unread_count: 0 }} = useGetUnreadNotificationsQuery();
     const [activeTab, setActiveTab] = useState("all");
+    const [markNotification, {isLoading: loadingMarkAllNotification}] = useMarkAllReadMutation();
 
     // Filter notifications
     const filteredNotifications =
@@ -16,6 +18,17 @@ export default function NotificationModal({ isOpen, onClose }) {
                 (notification) => !notification.is_read
             )
             : notifications;
+
+    const handleMarkAllNotification = async () => {
+        if (unreadCount.unread_count === 0 || loadingMarkAllNotification) return;
+
+        try {
+            await markNotification().unwrap();
+            toast.success("All notifications marked as read.");
+        } catch (error) {
+            toast.error("Failed to mark notifications as read.");
+        }
+    };
 
     const handleClose = () => {
         setActiveTab("all");
@@ -115,11 +128,11 @@ export default function NotificationModal({ isOpen, onClose }) {
 
                     <button
                         type="button"
-                        // onClick={markAllAsRead}
-                        disabled={unreadCount.unread_count === 0}
+                        onClick={handleMarkAllNotification}
+                        disabled={unreadCount.unread_count === 0 || loadingMarkAllNotification}
                         className="text-[13px] font-semibold text-brand hover:underline disabled:opacity-40 disabled:cursor-not-allowed disabled:no-underline"
                     >
-                        Mark all as read
+                        {loadingMarkAllNotification ? "Marking..." : "Mark all as read"}
                     </button>
                 </div>
 
@@ -195,7 +208,13 @@ export default function NotificationModal({ isOpen, onClose }) {
                                                 : "text-brand font-medium"
                                         }`}
                                     >
-                                        {new Date(notification.created_at).toLocaleString()}
+                                        {new Date(notification.created_at).toLocaleString([], {
+                                            day: "2-digit",
+                                            month: "short",
+                                            year: "numeric",
+                                            hour: "2-digit",
+                                            minute: "2-digit",
+                                        })}
                                     </p>
                                 </div>
 

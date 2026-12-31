@@ -15,7 +15,7 @@ export const notificationApi = baseApi.injectEndpoints({
 
         markAllRead: builder.mutation({
             query: () => ({
-                url: "notifications/mark-all-read/",
+                url: "notifications/mark_all_read/",
                 method: "PATCH",
             }),
             invalidatesTags: ["Notifications"]
