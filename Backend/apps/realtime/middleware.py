@@ -27,7 +27,7 @@ class JWTAuthMiddleware(BaseMiddleware):
 
         scope = dict(scope)
 
-        token = scope["cookies"].get(
+        token = scope.get("cookies", {}).get(
             api_settings.JWT_AUTH_COOKIE
         )
 

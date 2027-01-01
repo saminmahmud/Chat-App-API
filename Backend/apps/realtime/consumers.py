@@ -23,7 +23,7 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         
         self.group_name = Group.notifications(self.user.id)
         
-        await self.channel_layer.group_add(self.group_name, self.channel_layer)
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
         
         await self.accept()
         

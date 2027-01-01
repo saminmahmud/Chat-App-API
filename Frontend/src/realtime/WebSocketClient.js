@@ -5,9 +5,16 @@ export default class WebSocketClient {
         this.url = `${WS_URL}${endpoint}`;
         this.socket = null;
         this.onMessage = null;
+
+        // Reconnection
+        this.reconnectTimer = null;
+        this.reconnectDelay = 3000;
+        this.shouldReconnect = true;
     }
 
     connect() {
+        this.shouldReconnect = true;
+
         if (
             this.socket?.readyState === WebSocket.OPEN ||
             this.socket?.readyState === WebSocket.CONNECTING
@@ -31,8 +38,13 @@ export default class WebSocketClient {
             console.error("WebSocket Error:", error);
         };
 
-        this.socket.onclose = () => {
+        this.socket.onclose = (event) => {
             console.log("Disconnected:", this.url);
+
+            if ([1000, 4401, 4403].includes(event.code)) {
+                return;
+            }
+            this.reconnect();
         };
     }
 
@@ -47,8 +59,13 @@ export default class WebSocketClient {
     }
 
     disconnect() {
+        this.shouldReconnect = false;
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+        
         if (this.socket) {
             this.socket.onmessage = null;
+            this.socket.onclose = null;
             this.socket.close();
             this.socket = null;
         }
@@ -56,5 +73,17 @@ export default class WebSocketClient {
 
     isConnected() {
         return this.socket?.readyState === WebSocket.OPEN;
+    }
+
+    reconnect() {
+        if (!this.shouldReconnect || this.reconnectTimer !== null) {
+            return;
+        }
+
+        this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null;
+            console.log("Reconnecting:", this.url);
+            this.connect();
+        }, this.reconnectDelay);
     }
 }

@@ -23,7 +23,7 @@ export const notificationApi = baseApi.injectEndpoints({
 
         markRead: builder.mutation({
             query: (id) => ({
-                url: `notifications/${id}/mark-read/`,
+                url: `notifications/${id}/mark_read/`,
                 method: "PATCH",
             }),
             invalidatesTags: ["Notifications"]

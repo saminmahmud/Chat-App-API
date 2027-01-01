@@ -203,7 +203,7 @@ class MessageCreateSerializer(serializers.ModelSerializer):
         conversation.save(update_fields=["last_message", "updated_at"])
         
         from apps.realtime.services import RealtimeService
-        RealtimeService.broadcast_conversation(message.conversation, Event.MESSAGE_CREATED)
+        RealtimeService.broadcast_conversation(message.conversation_id, Event.MESSAGE_CREATED)
 
         return message
     

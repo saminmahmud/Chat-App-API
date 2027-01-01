@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 
 
 export default function NotificationModal({ isOpen, onClose }) {
-    const { data: notifications = [], isLoading: isLoadingNotifications, isFetching: isFetchingNotifications, isError: isErrorNotifications } = useGetNotificationsQuery();
+    const { data: notifications = [], isLoading: isLoadingNotifications, isError: isErrorNotifications } = useGetNotificationsQuery();
     const {data:unreadCount = { unread_count: 0 }} = useGetUnreadNotificationsQuery();
     const [activeTab, setActiveTab] = useState("all");
     const [markNotification, {isLoading: loadingMarkAllNotification}] = useMarkAllReadMutation();
@@ -37,7 +37,7 @@ export default function NotificationModal({ isOpen, onClose }) {
 
     if (!isOpen) return null;
 
-    if (isLoadingNotifications || isFetchingNotifications ) {
+    if (isLoadingNotifications ) {
         return <Loading />;
     }
     

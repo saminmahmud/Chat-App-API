@@ -10,6 +10,7 @@ import {
     useGetConversationsQuery,
 } from "../redux/features/conversationFeatures";
 import { useAuth } from "../hooks/useAuth";
+import useNotificationRealtime from "../realtime/useNotificationRealtime";
 
 export default function Chat() {
     const [selectedChatId, setSelectedChatId] = useState(null);
@@ -27,7 +28,9 @@ export default function Chat() {
     const [isNotificationModalOpen, setIsNotificationModalOpen] =
         useState(false);
 
-    const { user: currentUser } = useAuth()
+    const { user: currentUser } = useAuth();
+
+    useNotificationRealtime(Boolean(currentUser?.id));
 
     const {
         data: conversations = [],
