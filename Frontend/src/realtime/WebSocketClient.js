@@ -10,6 +10,10 @@ export default class WebSocketClient {
         this.reconnectTimer = null;
         this.reconnectDelay = 3000;
         this.shouldReconnect = true;
+
+        // Exponential Backoff
+        this.reconnectAttempts = 0;
+        this.maxReconnectDelay = 30000;
     }
 
     connect() {
@@ -25,6 +29,7 @@ export default class WebSocketClient {
         this.socket = new WebSocket(this.url);
 
         this.socket.onopen = () => {
+            this.reconnectAttempts = 0;
             console.log("Connected:", this.url);
         };
 
@@ -80,10 +85,23 @@ export default class WebSocketClient {
             return;
         }
 
+        const delay = Math.min(
+            this.reconnectDelay * 2 ** this.reconnectAttempts,
+            this.maxReconnectDelay
+        );
+        const jitter = Math.random() * 1000;
+        const finalDelay = delay + jitter;
+
+        this.reconnectAttempts++;
+
+        console.log(`Reconnecting in ${(finalDelay / 1000).toFixed(2)}s`);
+
         this.reconnectTimer = setTimeout(() => {
             this.reconnectTimer = null;
-            console.log("Reconnecting:", this.url);
-            this.connect();
-        }, this.reconnectDelay);
+
+            if (this.shouldReconnect) {
+                this.connect();
+            }
+        }, finalDelay);
     }
 }
