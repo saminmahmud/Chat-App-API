@@ -4,6 +4,8 @@ from django.db.models import Q, Count
 from dj_rest_auth.views import LoginView
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework import viewsets, mixins
+from apps.realtime.events import Event
+from apps.realtime.services import RealtimeService
 from apps.notifications.services import NotificationService
 from apps.accounts.models import BlockUser, FriendRequest
 from apps.accounts.permissions import IsEmailVerified
@@ -165,6 +167,10 @@ class FriendRequestViewSet(
         
         NotificationService.mark_friend_request_as_read(friend_request)
         NotificationService.friend_request_accepted(friend_request)
+        RealtimeService.broadcast_conversation_list(
+            conversation,
+            Event.CONVERSATION_CREATED
+        )
         
         return Response({
             "detail": "Friend request accepted.",
@@ -279,6 +285,7 @@ class FriendRequestViewSet(
         )
 
         return Response(serializer.data)
+
 
 class BlockUserViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated, IsEmailVerified]

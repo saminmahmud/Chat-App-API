@@ -50,10 +50,6 @@ export default function useNotificationRealtime(enabled = true) {
 
             // New notification
             case Event.NOTIFICATION_CREATED:
-                console.log(
-                    "Profile picture:",
-                    data.notification.sender?.profile_picture
-                );
                 updateNotifications((draft) => {
                     const notification = data.notification;
 

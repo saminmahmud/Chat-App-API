@@ -3,6 +3,7 @@ import logging
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
+from apps.conversations.serializers import ConversationListSerializer
 from apps.realtime.groups import Group
 
 
@@ -48,10 +49,31 @@ class RealtimeService:
         )
 
     @classmethod
-    def broadcast_conversation(cls, conversation_id, event, data=None):
-
+    def broadcast_chat(cls, conversation_id, event, data=None):
         cls._broadcast(
             group_name=Group.conversation(conversation_id),
             event=event,
             data=data,
         )
+        
+    @classmethod
+    def broadcast_conversation_list(cls, conversation, event):
+
+        participants = conversation.participants.filter(
+            left_at__isnull=True
+        ).select_related("user")
+
+        for participant in participants:
+
+            data = ConversationListSerializer(
+                conversation,
+                context={"user": participant.user}
+            ).data
+
+            cls._broadcast(
+                group_name=Group.conversation_list(
+                    participant.user.id
+                ),
+                event=event,
+                data=data,
+            )

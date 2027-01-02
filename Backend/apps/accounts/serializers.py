@@ -2,11 +2,10 @@ from django.contrib.auth import authenticate, get_user_model
 from dj_rest_auth.serializers import LoginSerializer, UserDetailsSerializer
 from dj_rest_auth.registration.serializers import RegisterSerializer
 from rest_framework import serializers
+from apps.accounts.utils import get_image_url
 from .models import BlockUser, FriendRequest
 from django.db import transaction
 from django.db.models import Q
-from django.conf import settings
-from urllib.parse import urljoin
 
 User = get_user_model()
 
@@ -80,10 +79,18 @@ class CustomRegisterSerializer(RegisterSerializer):
     
     
 class CustomUserDetailsSerializer(UserDetailsSerializer):
+    profile_picture = serializers.SerializerMethodField()
+    
     class Meta(UserDetailsSerializer.Meta):
         model = User
         fields = ("id", "username", "first_name", "last_name", "email", "is_active_user", "profile_picture", "bio", "last_seen", "created_at", "updated_at")
         read_only_fields = ("email", "username", "first_name", "last_name", "is_active_user", "last_seen", "created_at", "updated_at")
+        
+    def get_profile_picture(self, obj):
+        return get_image_url(
+            obj.profile_picture,
+            self.context.get("request"),
+        )
 
 
 class UserMiniSerializer(serializers.ModelSerializer):
@@ -94,16 +101,10 @@ class UserMiniSerializer(serializers.ModelSerializer):
         fields = ("id", "username", "first_name", "last_name", "profile_picture") 
         
     def get_profile_picture(self, obj):
-        if not obj.profile_picture:
-            return None
-
-        url = obj.profile_picture.url
-        request = self.context.get("request")
-
-        if request:
-            return request.build_absolute_uri(url)
-
-        return urljoin(settings.BACKEND_URL, url)   
+        return get_image_url(
+            obj.profile_picture,
+            self.context.get("request"),
+        )   
 
 
 class FriendRequestSerializer(serializers.ModelSerializer):

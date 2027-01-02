@@ -29,7 +29,7 @@ export default function MessageList({ chat, currentUserId }) {
     const lastMarkedReadRef = useRef(null);
 
     const {
-        currentData,
+        data: currentData = [],
         isFetching,
         isError,
         refetch,

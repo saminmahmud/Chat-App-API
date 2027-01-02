@@ -11,12 +11,14 @@ import {
 } from "../redux/features/conversationFeatures";
 import { useAuth } from "../hooks/useAuth";
 import useNotificationRealtime from "../realtime/useNotificationRealtime";
+import useConversationListRealtime from "../realtime/useConversationListRealtime";
+import useChatRealtime from "../realtime/useChatRealtime";
 
 export default function Chat() {
     const [selectedChatId, setSelectedChatId] = useState(null);
     const [selectedChatSnapshot, setSelectedChatSnapshot] =
         useState(null);
-
+    const { user: currentUser } = useAuth();
     const [searchTerm, setSearchTerm] = useState("");
 
     const [isGroupModalOpen, setIsGroupModalOpen] =
@@ -28,9 +30,9 @@ export default function Chat() {
     const [isNotificationModalOpen, setIsNotificationModalOpen] =
         useState(false);
 
-    const { user: currentUser } = useAuth();
-
     useNotificationRealtime(Boolean(currentUser?.id));
+    useConversationListRealtime(Boolean(currentUser?.id), searchTerm);
+    useChatRealtime(selectedChatId, Boolean(currentUser?.id) && Boolean(selectedChatId));
 
     const {
         data: conversations = [],

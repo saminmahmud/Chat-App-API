@@ -1,6 +1,35 @@
 import ConversationImage from "./common/ConversationImage";
 import Loading from "./common/Loading";
 
+function getLastMessagePreview(message) {
+    if (!message) {
+        return "No messages yet";
+    }
+
+    if (message.is_deleted) {
+        return "This message was deleted";
+    }
+
+    if (message.content) {
+        return message.content;
+    }
+
+    switch (message.type) {
+        case "image":
+            return "Sent a photo";
+
+        case "video":
+            return "Sent a video";
+
+        case "file":
+            return "Sent a file";
+
+        default:
+            return "";
+    }
+}
+
+
 export default function ConversationList({
     conversations = [],
     isLoading,
@@ -61,8 +90,8 @@ export default function ConversationList({
                             chat.unread_count > 0
                                 ? "text-white font-medium"
                                 : "text-muted"
-                        }`}>
-                            {chat.last_message?.content || "No messages yet"}
+                        } ${chat.last_message?.is_deleted ? "italic" : ""}`}>
+                            {getLastMessagePreview(chat.last_message)}
                         </p>
                     </div>
 

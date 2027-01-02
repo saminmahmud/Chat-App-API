@@ -42,7 +42,12 @@ export const friendRequestApi = baseApi.injectEndpoints({
                 url: `friend-requests/${id}/accept/`,
                 method: "POST"
             }),
-            invalidatesTags: ["FriendRequests", "YouMayKnow"]
+            invalidatesTags: (result, error) =>
+                error ? [] : [
+                    "FriendRequests",
+                    "YouMayKnow",
+                    "Conversations",
+                ],
         }),
 
         cancelFriendRequest: builder.mutation({

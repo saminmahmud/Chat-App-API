@@ -1,16 +1,30 @@
 from django.db import transaction
 from rest_framework import serializers
+from apps.accounts.utils import get_image_url
 from apps.conversations.models import Conversation
 from apps.messaging.models import Message, MessageAttachment, MessageReaction
 from apps.accounts.serializers import UserMiniSerializer
-from apps.realtime.events import Event
 
 
 class MessageAttachmentSerializer(serializers.ModelSerializer):
+    file = serializers.SerializerMethodField()
+    thumbnail = serializers.SerializerMethodField()
+    
     class Meta:
         model = MessageAttachment
         fields = ("id", "file", "thumbnail", "created_at")
-        
+    
+    def get_file(self, obj):
+        return get_image_url(
+            obj.file,
+            self.context.get("request"),
+        )
+
+    def get_thumbnail(self, obj):
+        return get_image_url(
+            obj.thumbnail,
+            self.context.get("request"),
+        )
         
 class MessageReactionSerializer(serializers.ModelSerializer):
     user = UserMiniSerializer(read_only=True)
@@ -89,7 +103,7 @@ class MessageMiniSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Message
-        fields = ("id", "sender", "type", "content", "created_at")
+        fields = ("id", "sender", "type", "content", "is_deleted", "created_at")
 
     def get_content(self, obj):
         if obj.is_deleted:
@@ -201,9 +215,6 @@ class MessageCreateSerializer(serializers.ModelSerializer):
 
         conversation.last_message = message
         conversation.save(update_fields=["last_message", "updated_at"])
-        
-        from apps.realtime.services import RealtimeService
-        RealtimeService.broadcast_conversation(message.conversation_id, Event.MESSAGE_CREATED)
 
         return message
     

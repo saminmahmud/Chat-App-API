@@ -2,7 +2,10 @@ from django.db import transaction
 from django.shortcuts import render
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.response import Response
-from .serializers import MessageSerializer, MessageCreateSerializer, MessageReactionSerializer, MessageReactionCreateSerializer, MessageUpdateSerializer 
+from apps.conversations.models import Conversation
+from apps.realtime.events import Event
+from apps.realtime.services import RealtimeService
+from .serializers import MessageMiniSerializer, MessageSerializer, MessageCreateSerializer, MessageReactionSerializer, MessageReactionCreateSerializer, MessageUpdateSerializer 
 from .models import Message, MessageReaction
 from rest_framework import status, viewsets
 from rest_framework.permissions import IsAuthenticated
@@ -30,30 +33,86 @@ class MessageViewSet(viewsets.ModelViewSet):
         
         return MessageSerializer
     
+    @transaction.atomic
     def perform_create(self, serializer):
-        serializer.save(sender=self.request.user)
+        message = serializer.save(sender=self.request.user)
         
+        # Update conversation
+        RealtimeService.broadcast_chat(
+            conversation_id=message.conversation_id,
+            event=Event.MESSAGE_CREATED,
+            data=MessageMiniSerializer(message).data,
+        )
+        RealtimeService.broadcast_conversation_list(
+            conversation=message.conversation,
+            event=Event.CONVERSATION_UPDATED,
+        )
+        
+    @transaction.atomic
     def perform_update(self, serializer):
-        if serializer.instance.sender_id != self.request.user.id:
+        conversation = Conversation.objects.select_for_update().get(
+            pk=serializer.instance.conversation_id
+        )
+        message = Message.objects.select_for_update().get(
+            pk=serializer.instance.pk
+        )
+        
+        if message.sender_id != self.request.user.id:
             raise PermissionDenied(
                 "You can only edit your own messages."
             )
-            
-        if serializer.instance.is_deleted:
+
+        if message.is_deleted:
             raise ValidationError(
                 "You cannot edit a deleted message."
             )
 
-        serializer.save(is_edited=True)
+        serializer.instance = message
+        message = serializer.save(is_edited=True)
         
+        RealtimeService.broadcast_chat(
+            conversation_id=message.conversation_id,
+            event=Event.MESSAGE_UPDATED,
+            data=MessageSerializer(message).data,
+        )
+        
+        if conversation.last_message_id == message.id:
+            RealtimeService.broadcast_conversation_list(
+                conversation=conversation,
+                event=Event.CONVERSATION_UPDATED,
+            )
+
+    @transaction.atomic
     def perform_destroy(self, instance):
+        conversation = Conversation.objects.select_for_update().get(
+            pk=instance.conversation_id
+        )
+        instance = Message.objects.select_for_update().get(
+            pk=instance.pk
+        )
+
         if instance.sender_id != self.request.user.id:
             raise PermissionDenied(
                 "You can only delete your own messages."
             )
 
+        if instance.is_deleted:
+            return
+
         instance.is_deleted = True
-        instance.save(update_fields=["is_deleted", "updated_at"])
+        instance.save(
+            update_fields=["is_deleted", "updated_at"]
+        )
+
+        RealtimeService.broadcast_chat(
+            conversation_id=instance.conversation_id,
+            event=Event.MESSAGE_DELETED,
+            data=MessageSerializer(instance).data,
+        )
+        RealtimeService.broadcast_conversation_list(
+            conversation=conversation,
+            event=Event.CONVERSATION_UPDATED,
+        )
     
     
 class MessageReactionViewSet(viewsets.GenericViewSet):
@@ -105,6 +164,12 @@ class MessageReactionViewSet(viewsets.GenericViewSet):
                 update_fields=["emoji", "updated_at"]
             )
             action = "updated"
+            
+        RealtimeService.broadcast_chat(
+            conversation_id=message.conversation_id,
+            event=Event.MESSAGE_UPDATED,
+            data=MessageSerializer(message).data,
+        )
 
         return Response({
             "action": action,

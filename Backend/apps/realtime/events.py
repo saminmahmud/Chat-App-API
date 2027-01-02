@@ -12,6 +12,7 @@ class Event(StrEnum):
     
     # Conversation Events
     CONVERSATION_CREATED = "conversation.created"
+    CONVERSATION_UPDATED = "conversation.updated"
     
     # Notification Events
     NOTIFICATION_CREATED = "notification.created"

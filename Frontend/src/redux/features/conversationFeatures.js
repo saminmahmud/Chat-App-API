@@ -3,32 +3,44 @@ import { baseApi } from "../baseApi";
 
 export const conversationApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
+
         getConversations: builder.query({
-            query: (searchTerm="") => ({
+            query: (searchTerm = "") => ({
                 url: "conversations/",
                 params: {
                     search: searchTerm,
                 },
             }),
-            providesTags: ["Conversations"]
+
+            providesTags: (result, error, searchTerm) => [
+                "Conversations",
+                {
+                    type: "Conversations",
+                    id: searchTerm
+                        ? `SEARCH:${searchTerm}`
+                        : "LIST",
+                },
+            ],
         }),
 
         postConversation: builder.mutation({
             query: (data) => ({
                 url: "conversations/",
                 method: "POST",
-                body: data
+                body: data,
             }),
-            invalidatesTags: ["Conversations"]
+
+            invalidatesTags: ["Conversations"],
         }),
 
         updateConversation: builder.mutation({
             query: ({ id, data }) => ({
                 url: `conversations/${id}/`,
                 method: "PATCH",
-                body: data
+                body: data,
             }),
-            invalidatesTags: ["Conversations"]
+
+            invalidatesTags: ["Conversations"],
         }),
 
         markConversationRead: builder.mutation({
@@ -39,11 +51,17 @@ export const conversationApi = baseApi.injectEndpoints({
                     message_id: messageId,
                 },
             }),
+
             invalidatesTags: ["Conversations"],
         }),
 
-        
-    })
-})
+    }),
+});
 
-export const { useGetConversationsQuery, usePostConversationMutation, useUpdateConversationMutation, useMarkConversationReadMutation } = conversationApi;
+
+export const {
+    useGetConversationsQuery,
+    usePostConversationMutation,
+    useUpdateConversationMutation,
+    useMarkConversationReadMutation,
+} = conversationApi;

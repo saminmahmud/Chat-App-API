@@ -39,8 +39,11 @@ class ConversationViewSet(viewsets.ModelViewSet):
     
     def perform_create(self, serializer):
         conversation = serializer.save()
-        transaction.on_commit(lambda: RealtimeService.broadcast_conversation(conversation, Event.CONVERSATION_CREATED))
-        
+        RealtimeService.broadcast_conversation_list(
+            conversation,
+            Event.CONVERSATION_CREATED
+        )
+
     @action(detail=True, methods=["post"])
     @transaction.atomic
     def mark_read(self, request, pk=None):

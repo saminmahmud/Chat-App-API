@@ -1,4 +1,6 @@
 from rest_framework import serializers
+
+from apps.accounts.utils import get_image_url
 from .models import Conversation, Participant
 from apps.accounts.serializers import UserMiniSerializer
 from django.contrib.auth import get_user_model
@@ -64,15 +66,10 @@ class ConversationListSerializer(serializers.ModelSerializer):
         else:
             image = obj.image
 
-        if not image:
-            return None
-
-        request = self.context.get("request")
-
-        if request:
-            return request.build_absolute_uri(image.url)
-
-        return image.url
+        return get_image_url(
+            image,
+            self.context.get("request"),
+        )
 
     def get_unread_count(self, obj):
         user = self.get_current_user()
@@ -123,10 +120,17 @@ class ParticipantSerializer(serializers.ModelSerializer):
 class ConversationDetailSerializer(serializers.ModelSerializer):
     participants = ParticipantSerializer(many=True, read_only=True)
     created_by = UserMiniSerializer(read_only=True)
+    image = serializers.SerializerMethodField()
     
     class Meta:
         model = Conversation
         fields = ("id", "type", "name", "image", "created_by", "created_at", "updated_at", "participants")
+        
+    def get_image(self, obj):
+        return get_image_url(
+            obj.image,
+            self.context.get("request"),
+        )
         
         
 class ConversationCreateSerializer(serializers.ModelSerializer):
@@ -146,6 +150,14 @@ class ConversationCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Conversation
         fields = ("id", "type", "name", "image", "participant", "participants")
+        
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["image"] = get_image_url(
+            instance.image,
+            self.context.get("request"),
+        )
+        return data
         
     def validate(self, attrs):
         request = self.context["request"]
@@ -220,7 +232,14 @@ class ConversationUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Conversation
         fields = ("id", "name", "image")
-        
+    
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["image"] = get_image_url(
+            instance.image,
+            self.context.get("request"),
+        )
+        return data
 
 class ParticipantCreateSerializer(serializers.ModelSerializer):
     class Meta:
